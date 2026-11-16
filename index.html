@@ -1,464 +1,654 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1F3864">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>JP - The station Entry</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JP Station Entry">
+<meta name="theme-color" content="#1f4e79">
 <link rel="manifest" href="manifest.webmanifest">
-<title>JP - The station Entry</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;color:#222;background:#fff}
-header{background:#1F3864;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
-header h1{margin:0;font-size:18px}
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f2f4f7;color:#1c1c1c;font-size:16px}
+header{background:#1f4e79;color:#fff;padding:12px 16px}
+header h1{font-size:19px;margin:0}
 header small{opacity:.85}
-.screen{display:none;padding:12px 12px 90px}
-.screen.on{display:block}
-h2{font-size:16px;color:#1F3864;border-bottom:2px solid #1F3864;padding-bottom:3px;margin:16px 0 6px}
-label{display:block;font-size:13px;color:#595959;margin-top:9px}
-input,select,textarea{width:100%;padding:10px;font-size:16px;border:1px solid #aaa;border-radius:6px;background:#FFF2CC}
-input[readonly]{background:#EEE}
-textarea{min-height:56px}
-.row{display:flex;gap:8px}.row>div{flex:1}
-.btn{display:block;width:100%;padding:13px;margin-top:12px;border:0;border-radius:8px;color:#fff;font-size:16px;font-weight:bold}
-.green{background:#2E7D32}.navy{background:#1F3864}.orange{background:#C55A11}.grey{background:#7F7F7F}
-.mini{padding:4px 8px;border:0;border-radius:4px;background:#DDD;font-size:13px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{background:#1F3864;color:#fff;padding:6px;text-align:left}
-td{border-bottom:1px solid #ddd;padding:6px}
-.right{text-align:right}
-.msg{display:none;padding:10px;border-radius:6px;margin-top:8px}
-.msg.ok{display:block;background:#E2EFDA;color:#1E5631}
-.msg.err{display:block;background:#FCE4D6;color:#843C0C}
-.box{background:#EEF3FA;border-radius:8px;padding:10px;margin-top:8px;font-size:14px}
-.small{font-size:12px;color:#595959}
-.pend{color:#C55A11;font-weight:bold}.sentt{color:#2E7D32;font-weight:bold}
+main{padding:12px 12px 80px;max-width:720px;margin:0 auto}
+.card{background:#fff;border-radius:10px;padding:12px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{font-size:18px;margin:8px 0}
+h3{font-size:16px;margin:4px 0 10px;color:#1f4e79}
+label{display:block;font-size:13px;color:#444;margin:8px 0 3px}
+input,select{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:6px;background:#fff}
+input[readonly]{background:#e9ecef}
+button{padding:11px 14px;font-size:15px;border:0;border-radius:6px;background:#1f4e79;color:#fff;margin:6px 4px 6px 0;cursor:pointer}
+button.big{width:100%;padding:14px;font-size:17px;background:#2e7d32}
+button.secondary{background:#6c757d}
+button.tiny{padding:5px 8px;font-size:13px;margin:0}
+button.danger{background:#b71c1c}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
+.msg{color:#b00020;min-height:1em;font-size:14px}
+.msg.ok{color:#2e7d32}
+.msg.warn{color:#e65100}
+.warn{color:#e65100;font-size:14px}
+.small{font-size:13px;color:#555}
+.hidden{display:none!important}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ccc;z-index:5}
-nav button{flex:1;padding:12px 2px;border:0;background:#fff;font-size:12px;color:#595959}
-nav button.on{color:#1F3864;font-weight:bold;border-top:3px solid #1F3864}
-#lock{position:fixed;inset:0;background:#1F3864;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;z-index:20}
-#lock.on{display:flex}
-#lock input{width:220px;text-align:center;font-size:24px;letter-spacing:6px}
-.toast{display:none;position:fixed;top:64px;left:10px;right:10px;padding:12px;border-radius:8px;color:#fff;z-index:9}
-.toast.show{display:block}
-.toast.ok{background:#2E7D32}.toast.err{background:#C55A11}
+nav button{flex:1;margin:0;border-radius:0;background:#fff;color:#1f4e79;font-size:13px;padding:12px 4px}
+nav button.on{background:#1f4e79;color:#fff}
+#toast{position:fixed;left:10px;right:10px;bottom:70px;background:#222;color:#fff;padding:12px;border-radius:8px;display:none;text-align:center;z-index:9}
+#toast.show{display:block}
+.tag{font-size:12px;padding:2px 6px;border-radius:4px;color:#fff}
+.tag.pend{background:#e65100}
+.tag.sent{background:#2e7d32}
+.job{border-left:4px solid #1f4e79}
 </style>
 </head>
 <body>
-<header><h1>JP - The station Entry</h1><small id="hdr"></small></header>
-<div id="toast" class="toast"></div>
-<div id="lock">
-  <h2 style="color:#fff;border-color:#fff">Enter station PIN</h2>
-  <input id="pinIn" type="password" inputmode="numeric" maxlength="6" onkeydown="if(event.key==='Enter')unlock()">
-  <button class="btn green" style="width:220px" onclick="unlock()">OPEN</button>
-  <div id="lockMsg" class="small" style="color:#FFF2CC;margin-top:10px"></div>
-</div>
+<header>
+  <h1>JP - The station Entry</h1>
+  <small id="hdr"></small>
+</header>
 
-<section id="setup" class="screen" style="padding-bottom:20px">
-  <h2>First-time setup (head office)</h2>
-  <label>Repair station</label><select id="suStation"></select>
-  <label>Device number (01 to 99, different on each phone)</label><input id="suDevice" type="number" min="1" max="99" value="1">
-  <label>Set PIN (4 to 6 digits)</label><input id="suPin" type="password" inputmode="numeric" maxlength="6">
-  <label>Confirm PIN</label><input id="suPin2" type="password" inputmode="numeric" maxlength="6">
-  <button class="btn navy" onclick="doSetup()">SAVE SETUP</button>
-  <div id="suMsg" class="msg"></div>
-</section>
+<main>
+  <section id="lock" class="card">
+    <h2>Enter PIN</h2>
+    <p class="small">Enter this phone's 4 to 6 digit PIN.</p>
+    <input id="pinIn" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <button onclick="unlock()">OPEN</button>
+    <p id="lockMsg" class="msg"></p>
+  </section>
 
-<div id="app" style="display:none">
+  <section id="setup" class="card hidden">
+    <h2>First-time setup for this phone</h2>
+    <label>Repair Station (cannot be changed later on this phone)</label>
+    <select id="suStation"></select>
+    <label>Device number (1 to 99)</label>
+    <input id="suDevice" type="number" min="1" max="99" value="1">
+    <label>PIN (4 to 6 digits)</label>
+    <input id="suPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <label>Confirm PIN</label>
+    <input id="suPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <button onclick="saveSetup()">SAVE SETUP</button>
+    <p id="suMsg" class="msg"></p>
+  </section>
 
-<section id="s-new" class="screen on">
-  <h2>1. Sale details</h2>
-  <label>Transaction Date</label><input type="date" id="fDate" min="2025-01-01" max="2035-12-31">
-  <label>Repair Station (set at setup, cannot be changed)</label><input id="fStation" readonly>
-  <label>Bike Model</label><select id="fBike"></select>
-  <label>Warranty</label><select id="fWarranty"></select>
-  <label>Number Plate</label><input id="fPlate" placeholder="e.g. UGA 123A" autocapitalize="characters">
-  <label>Product Code (type, or pick from the list)</label><input id="fCode" list="codeList" autocapitalize="characters" autocomplete="off">
-  <datalist id="codeList"></datalist>
-  <label>Mileage (km)</label><input id="fMileage" type="number" inputmode="numeric" min="0">
-  <label>Quantity</label><select id="fQty" onchange="updateLookup()"></select>
-  <label>Remarks / Comments</label><input id="fRemarks">
-  <label>Spare Part Name</label><input id="fName" readonly>
-  <label>Unit Price (UGX)</label><input id="fPrice" readonly>
-  <label>Amount (UGX)</label><input id="fAmount" readonly>
-  <button class="btn green" onclick="addPart()">ADD PART</button>
-  <div id="addMsg" class="msg"></div>
+  <div id="app" class="hidden">
 
-  <h2>2. Parts and labour on this job</h2>
-  <table>
-    <thead><tr><th>#</th><th>Code</th><th>Item</th><th>Qty</th><th class="right">Amount</th><th></th></tr></thead>
-    <tbody id="lineBody"></tbody>
-  </table>
-  <p class="right"><b>Lines: <span id="lineCount">0</span> &nbsp; Total UGX <span id="lineTotal">0</span></b></p>
+    <section id="s-new" class="view">
+      <h2>New Job</h2>
+      <div class="card">
+        <h3>1. Visit and sale details</h3>
+        <label>Transaction Date</label>
+        <input id="fDate" type="date" min="2025-01-01" max="2035-12-31">
+        <label>Repair Station (set at setup, cannot be changed)</label>
+        <input id="fStation" readonly>
+        <label>Bike Model</label>
+        <select id="fBike"></select>
+        <label>Warranty</label>
+        <select id="fWarranty"></select>
+        <label>Number Plate</label>
+        <input id="fPlate" maxlength="15" autocapitalize="characters">
+        <label>Mileage (km)</label>
+        <input id="fMileage" type="number" inputmode="numeric" min="0">
+        <label>Transaction ID (from receipt or invoice, required)</label>
+        <input id="fTxid" maxlength="30" autocapitalize="characters">
+        <p id="txWarn" class="warn"></p>
+        <label>VIN (optional)</label>
+        <input id="fVin" maxlength="40" autocapitalize="characters">
+      </div>
 
-  <h2>3. Repair job details</h2>
-  <label>Repair category</label><select id="jCat"></select>
-  <label>Technician name (optional)</label><input id="jTech">
-  <button class="btn navy" onclick="submitJob()">SUBMIT</button>
-  <div id="subMsg" class="msg"></div>
-</section>
+      <div class="card">
+        <h3>2. Spare parts on this visit (optional)</h3>
+        <label>Product Code</label>
+        <input id="fCode" list="codeList" autocapitalize="characters" placeholder="Type or pick a code">
+        <datalist id="codeList"></datalist>
+        <label>Quantity (1 to 9)</label>
+        <select id="fQty"></select>
+        <label>Spare Part Name</label>
+        <input id="fName" readonly>
+        <label>Unit Price (UGX)</label>
+        <input id="fPrice" readonly>
+        <label>Amount (UGX)</label>
+        <input id="fAmount" readonly>
+        <button onclick="addPart()">ADD PART</button>
+        <p id="addMsg" class="msg"></p>
+        <table>
+          <thead><tr><th>#</th><th>Code</th><th>Item</th><th>Qty</th><th>Amount</th><th></th></tr></thead>
+          <tbody id="lineBody"></tbody>
+        </table>
+        <p>Parts on this visit: <b id="lineCount">0</b> | Total: UGX <b id="lineTotal">0</b></p>
+      </div>
 
-<section id="s-out" class="screen">
-  <h2>Outbox on this phone</h2>
-  <p>Pending: <b id="pendCount">0</b> &nbsp;&nbsp; Sent: <b id="sentCount">0</b></p>
-  <p class="small" id="upStatus"></p>
-  <p class="small">Jobs upload to the office automatically when the app is open and the phone has signal. Nothing needs to be pressed.</p>
-  <button class="btn orange" onclick="sendPending()">SEND ALL PENDING (manual backup)</button>
-  <p class="small">Use this only if automatic upload is not working. It creates one file to share by WhatsApp, email or Google Drive.</p>
-  <div id="outList"></div>
-</section>
+      <div class="card">
+        <h3>3. Check before SUBMIT</h3>
+        <table><tbody id="sumHead"></tbody></table>
+        <div id="sumParts"></div>
+        <p>Total: UGX <b id="sumTotal">0</b></p>
+        <p id="sumStatus" class="msg"></p>
+        <button class="big" onclick="submitJob()">SUBMIT</button>
+        <p id="subMsg" class="msg"></p>
+      </div>
+    </section>
 
-<section id="s-prices" class="screen">
-  <h2>Price list (view only)</h2>
-  <p class="small" id="pInfo"></p>
-  <input id="pSearch" placeholder="Search by code or name" oninput="renderPrices()">
-  <table style="margin-top:8px">
-    <thead><tr><th>Code</th><th>Item</th><th class="right">UGX</th></tr></thead>
-    <tbody id="pBody"></tbody>
-  </table>
-  <p class="small">Prices can only be changed by head office. If a price looks wrong, tell head office.</p>
-</section>
+    <section id="s-out" class="view hidden">
+      <h2>Outbox</h2>
+      <div class="card">
+        <p>Pending: <b id="pendCount">0</b> | Sent: <b id="sentCount">0</b></p>
+        <p id="upStatus" class="msg"></p>
+        <p class="small">Jobs upload automatically when there is signal. Use SEND ALL PENDING only as a manual backup.</p>
+        <button onclick="sendPending()">SEND ALL PENDING</button>
+      </div>
+      <div id="outList"></div>
+    </section>
 
-<section id="s-set" class="screen">
-  <h2>This phone</h2>
-  <p id="setInfo"></p>
-  <p class="small" id="setUp"></p>
-  <button class="btn navy" onclick="lockNow()">LOCK NOW</button>
-  <h2>Clean-up</h2>
-  <p class="small">Removes SENT jobs from this phone only. Pending jobs and the job counter are kept.</p>
-  <button class="btn grey" onclick="clearSent()">CLEAR SENT HISTORY</button>
-</section>
+    <section id="s-prices" class="view hidden">
+      <h2>Price list (view only)</h2>
+      <p id="pInfo" class="small"></p>
+      <input id="pSearch" placeholder="Search code or name" oninput="renderPrices()">
+      <table>
+        <thead><tr><th>Code</th><th>Item</th><th>Unit price (UGX)</th></tr></thead>
+        <tbody id="pBody"></tbody>
+      </table>
+    </section>
 
-<nav>
-  <button class="on" onclick="go('s-new',this)">New Job</button>
-  <button onclick="go('s-out',this)">Outbox</button>
-  <button onclick="go('s-prices',this)">Prices</button>
-  <button onclick="go('s-set',this)">Settings</button>
-</nav>
-</div>
+    <section id="s-set" class="view hidden">
+      <h2>This phone</h2>
+      <div class="card">
+        <p id="setInfo"></p>
+        <p id="setUp" class="small"></p>
+        <button onclick="lockNow()">LOCK NOW</button>
+        <button class="secondary" onclick="clearSent()">CLEAR SENT HISTORY</button>
+      </div>
+    </section>
+
+    <nav>
+      <button data-s="s-new" onclick="show('s-new')">New Job</button>
+      <button data-s="s-out" onclick="show('s-out')">Outbox</button>
+      <button data-s="s-prices" onclick="show('s-prices')">Prices</button>
+      <button data-s="s-set" onclick="show('s-set')">Settings</button>
+    </nav>
+  </div>
+</main>
+
+<div id="toast"></div>
 
 <script src="prices.js"></script>
 <script>
-const STATIONS=[["Iganga","IGA"],["Jinja","JIN"],["Kamwokya","KAM"],["Kawempe","KAW"],["Kisenyi","KIS"],["Luweero","LUW"],["Luzira","LUZ"],["Mukono","MUK"],["Namasuba","NAM"],["Nansana","NAN"],["Nateete","NAT"],["Old Kampala","OKA"]];
+const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft";
+const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbxEyZdCJEN2kdLQ1iMrQRdH9SYBdiYunn3bUieQEgv079jaHyqae_J6vVA_G3-sRfk/exec";
+const SECRET_KEY="JP-collector-2026-k7Q9x";
+const COLLECTOR_READY = COLLECTOR_URL.indexOf("PASTE") < 0;
+
+const STATIONS=[["IGA","Iganga"],["JIN","Jinja"],["KAM","Kamwokya"],["KAW","Kawempe"],["KIS","Kisenyi"],["LUW","Luweero"],["LUZ","Luzira"],["MUK","Mukono"],["NAM","Namasuba"],["NAN","Nansana"],["NAT","Nateete"],["OKA","Old Kampala"]];
 const BIKES=["EV-S500","EV-S300"];
 const WARRANTY=["YES","NO"];
-const SALE_ONLY="Spare part sale only (counter sale)";
-const CATS=["Rear view mirror replacement","Chain adjustment","Chain replacement","Sprocket replacement","Tyre replacement (front or rear)","Tyre puncture repair","Brake pad / lining replacement","Brake cable / brake adjustment","Brake fluid top-up / bleeding","Brake disc or brake assembly replacement","Brake light / brake switch repair","Shock absorber replacement","Front fork / suspension repair","Handle / handlebar repair","Throttle / accelerator repair","Headlamp / indicator / light repair","Tail light / number plate light repair","Horn replacement","Battery replacement","Battery / wiring / electrical repair","Charger / charging port repair","Ignition switch / key lock repair","Wiring harness replacement","Speed sensor repair","Drive motor / controller repair","Seat / storage box / rack repair","Fender / side cover replacement","Stand / footrest repair","Frame / chassis repair","Wheel bearing / oil seal / inner tube","Wheel rim / wheel alignment","Bolts nuts and fittings replacement","Body panel / paint / decal repair","Crash guard / bumper repair","Instrument / dashboard repair","General service and inspection",SALE_ONLY,"Other (describe in job description)"];
-const FIELDS=["fDate","fBike","fWarranty","fPlate","fCode","fMileage","fQty","fRemarks","jCat","jTech"];
-const HEAD=["Job ID","Line ID","Device ID","Submitted On","Repair Station","Transaction Date","Bike Model","Warranty","Number Plate","Mileage (km)","Technician","Repair Category","Job Description","Labour Done","Start Time","Finish Time","Job Status","Job Notes","Product Code","Spare Part Name","Unit Price (UGX)","Quantity","Amount (UGX)","Line Remarks"];
-const KEY_SET="mocoo_settings",KEY_JOBS="mocoo_jobs",KEY_DRAFT="mocoo_draft";
-const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbxEyZdCJEN2kdLQ1iMrQRdH9SYBdiYunn3bUieQEgv079jaHyqae_J6vVA_G3-sRfk/exec ";
-const SECRET_KEY="JP-collector-2026-k7Q9x";
-const COLLECTOR_READY=!COLLECTOR_URL.includes("PASTE");
+const FIELDS=["fDate","fBike","fWarranty","fPlate","fMileage","fTxid","fVin","fCode","fQty"];
+const HEAD=["Job ID","Line ID","Device ID","Submitted On","Repair Station","Transaction Date","Bike Model","Warranty","Number Plate","Mileage (km)","Transaction ID","VIN","Product Code","Spare Part Name","Unit Price (UGX)","Quantity","Amount (UGX)"];
+
+let settings=null, jobs=[], lines=[], lastUpNote="", uploading=false, locked=true, hiddenAt=0;
+const codeMap={};
+
+/* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
-const pad=(n,w=2)=>String(n).padStart(w,"0");
-const fmt=n=>Number(n||0).toLocaleString("en-US");
-const htmlEsc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const esc=v=>{v=v==null?"":String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
-const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-const stationCode=n=>(STATIONS.find(s=>s[0]===n)||["","XXX"])[1];
-const PRICES=new Map();
-let settings=null,jobs=[],lines=[],hiddenAt=0,toastTimer,uploading=false;
-function todayStr(){const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
-function stampNow(){const d=new Date();return todayStr()+" "+pad(d.getHours())+":"+pad(d.getMinutes())}
-function stampFile(){const d=new Date();return todayStr().replace(/-/g,"")+"_"+pad(d.getHours())+pad(d.getMinutes())}
-function validDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&+s.slice(0,4)>=2025&&+s.slice(0,4)<=2035}
-function show(id,text,ok){const el=$(id);el.textContent=text;el.className="msg "+(ok?"ok":"err")}
-function clearMsg(id){const el=$(id);el.textContent="";el.className="msg"}
-function toast(text,ok){const t=$("toast");t.textContent=text;t.className="toast show "+(ok?"ok":"err");clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className="toast"},4000)}
-function fillSel(id,arr,val,placeholder){
-  let h=placeholder?'<option value="">-- choose --</option>':"";
-  h+=arr.map(v=>`<option value="${htmlEsc(v)}">${htmlEsc(v)}</option>`).join("");
-  $(id).innerHTML=h;
-  if(val!==undefined)$(id).value=val;
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function money(n){return Number(n||0).toLocaleString("en-US");}
+function pad2(n){return String(n).padStart(2,"0");}
+function todayIso(){const d=new Date();return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
+function stamp(d){return todayIsoOf(d)+" "+pad2(d.getHours())+":"+pad2(d.getMinutes());}
+function todayIsoOf(d){return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
+function fileStamp(){const d=new Date();return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+"_"+pad2(d.getHours())+pad2(d.getMinutes());}
+function clock(){return new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
+function total(ls){return ls.reduce((s,l)=>s+Number(l.amount||0),0);}
+function countPending(){return jobs.filter(j=>j.status==="PENDING").length;}
+function stationCode(name){const s=STATIONS.find(x=>x[1]===name);return s?s[0]:"XXX";}
+function priceItems(){return (window.PRICE_LIST&&window.PRICE_LIST.items)||[];}
+function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),4000);}
+function setUpStatus(t){lastUpNote=t;if($("upStatus"))$("upStatus").textContent=t;if($("setUp"))$("setUp").textContent=t;}
+async function sha(t){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+
+function saveSettings(){localStorage.setItem(KEY_SET,JSON.stringify(settings));}
+function saveJobs(){localStorage.setItem(KEY_JOBS,JSON.stringify(jobs));}
+
+/* ---------- screens ---------- */
+function showSetup(){$("lock").classList.add("hidden");$("app").classList.add("hidden");$("setup").classList.remove("hidden");}
+function showLock(){$("app").classList.add("hidden");$("setup").classList.add("hidden");$("lock").classList.remove("hidden");$("pinIn").value="";$("lockMsg").textContent="";locked=true;}
+function showApp(){$("lock").classList.add("hidden");$("setup").classList.add("hidden");$("app").classList.remove("hidden");locked=false;show("s-new");}
+function show(id){
+  document.querySelectorAll("#app .view").forEach(s=>s.classList.toggle("hidden",s.id!==id));
+  document.querySelectorAll("#app nav button").forEach(b=>b.classList.toggle("on",b.dataset.s===id));
+  if(id==="s-new")renderSummary();
+  if(id==="s-out")renderOutbox();
+  if(id==="s-prices")renderPrices();
+  if(id==="s-set")renderSettings();
 }
-async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function lockNow(){showLock();}
+
+/* ---------- setup and PIN ---------- */
+function buildSelects(){
+  $("suStation").innerHTML=STATIONS.map(s=>`<option value="${esc(s[1])}">${esc(s[1])} (${s[0]})</option>`).join("");
+  $("fBike").innerHTML='<option value="">-- choose --</option>'+BIKES.map(b=>`<option>${b}</option>`).join("");
+  $("fWarranty").innerHTML='<option value="">-- choose --</option>'+WARRANTY.map(w=>`<option>${w}</option>`).join("");
+  $("fQty").innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<option>${n}</option>`).join("");
+  $("codeList").innerHTML=priceItems().map(it=>`<option value="${esc(it[0])}">${esc(it[1])}</option>`).join("");
+}
+
 function loadPrices(){
-  const PL=window.PRICE_LIST;
-  if(!PL)return false;
-  PL.items.forEach(([c,n,p])=>PRICES.set(String(c).toUpperCase(),{name:n,price:p}));
-  $("codeList").innerHTML=PL.items.map(([c,n])=>`<option value="${htmlEsc(c)}" label="${htmlEsc(n)}"></option>`).join("");
+  priceItems().forEach(it=>{codeMap[String(it[0]).toUpperCase()]=it;});
+  if(!priceItems().length)toast("Price list not loaded. Connect to the internet once, then reopen the app.");
+}
+
+async function saveSetup(){
+  const st=$("suStation").value, dev=parseInt($("suDevice").value,10), p1=$("suPin").value, p2=$("suPin2").value;
+  if(!st){$("suMsg").textContent="Choose the station.";return;}
+  if(!(dev>=1&&dev<=99)){$("suMsg").textContent="Device number must be 1 to 99.";return;}
+  if(!/^\d{4,6}$/.test(p1)){$("suMsg").textContent="PIN must be 4 to 6 digits.";return;}
+  if(p1!==p2){$("suMsg").textContent="The two PINs do not match.";return;}
+  settings={station:st,device:dev,pinHash:await sha(p1),seq:0};
+  saveSettings();
+  prepareApp();
+  showApp();
+  toast("Setup saved.");
+  uploadPending();
+}
+
+async function unlock(){
+  if(!settings)return;
+  const h=await sha($("pinIn").value);
+  if(h===settings.pinHash){showApp();}
+  else{$("lockMsg").textContent="Wrong PIN. Try again.";$("pinIn").value="";}
+}
+
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){hiddenAt=Date.now();return;}
+  if(settings&&hiddenAt&&Date.now()-hiddenAt>120000&&!locked)lockNow();
+  hiddenAt=0;
+  uploadPending();
+});
+
+/* ---------- price list and form ---------- */
+function fillPart(){
+  const c=$("fCode").value.trim().toUpperCase();
+  const it=codeMap[c];
+  $("fName").value=it?it[1]:(c?"NOT IN PRICE LIST":"");
+  $("fPrice").value=it?it[2]:"";
+  $("fAmount").value=it?Number(it[2])*(parseInt($("fQty").value,10)||1):"";
+}
+
+function renderPrices(){
+  const q=$("pSearch").value.trim().toUpperCase();
+  const items=priceItems().filter(it=>!q||String(it[0]).toUpperCase().includes(q)||String(it[1]).toUpperCase().includes(q));
+  $("pInfo").textContent="Version "+((window.PRICE_LIST&&window.PRICE_LIST.version)||"unknown")+" | "+priceItems().length+" items. View only.";
+  $("pBody").innerHTML=items.slice(0,150).map(it=>`<tr><td>${esc(it[0])}</td><td>${esc(it[1])}</td><td>${money(it[2])}</td></tr>`).join("")
+    +(items.length>150?`<tr><td colspan="3" class="small">Showing 150 of ${items.length}. Type more to narrow.</td></tr>`:"");
+}
+
+function headerNow(){
+  return {
+    date:$("fDate").value,
+    station:$("fStation").value,
+    bike:$("fBike").value,
+    warranty:$("fWarranty").value,
+    plate:$("fPlate").value.trim().toUpperCase(),
+    mileage:$("fMileage").value.trim(),
+    txid:$("fTxid").value.trim().toUpperCase(),
+    vin:$("fVin").value.trim().toUpperCase()
+  };
+}
+
+function headerError(h){
+  if(!h.date||h.date<"2025-01-01"||h.date>"2035-12-31")return "Enter a Transaction Date from 2025 to 2035.";
+  if(!h.station)return "Repair Station is not set. Redo setup.";
+  if(!BIKES.includes(h.bike))return "Choose the Bike Model.";
+  if(!WARRANTY.includes(h.warranty))return "Choose Warranty YES or NO.";
+  if(h.plate.length<3)return "Enter the Number Plate (at least 3 characters).";
+  if(!/^\d+$/.test(h.mileage))return "Mileage must be a whole number, 0 or more.";
+  return "";
+}
+
+function txError(h){
+  if(!h.txid)return "Enter the Transaction ID from the receipt or invoice.";
+  if(!/^[A-Z0-9][A-Z0-9 \-\/]*$/.test(h.txid))return "Transaction ID can use only letters, numbers, spaces, - and /.";
+  return "";
+}
+
+function txWarning(txid,date,plate){
+  if(!txid)return "";
+  const hit=jobs.find(j=>j.h&&j.h.txid===txid&&(j.h.date!==date||j.h.plate!==plate));
+  return hit?`Transaction ID ${txid} was already used on ${hit.h.date}, plate ${hit.h.plate} (saved on this phone). Check it is not a duplicate.`:"";
+}
+
+function addPart(){
+  $("addMsg").textContent="";
+  const h=headerNow();
+  const he=headerError(h);
+  if(he){$("addMsg").textContent=he;return;}
+  const c=$("fCode").value.trim().toUpperCase();
+  if(!c){$("addMsg").textContent="Type or choose a product code.";return;}
+  const it=codeMap[c];
+  if(!it){$("addMsg").textContent=c+" is not in the price list. Check the code.";return;}
+  const q=parseInt($("fQty").value,10);
+  if(!(q>=1&&q<=9)){$("addMsg").textContent="Quantity must be 1 to 9.";return;}
+  lines.push({code:it[0],name:it[1],price:Number(it[2]),qty:q,amount:Number(it[2])*q});
+  $("fCode").value="";
+  $("fQty").value="1";
+  fillPart();
+  renderLines();
+  draftSave();
+  toast("Part added.");
+}
+
+function renderLines(){
+  $("lineBody").innerHTML=lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${l.qty}</td><td>${money(l.amount)}</td><td><button class="tiny" onclick="editLine(${i})">Edit</button> <button class="tiny danger" onclick="delLine(${i})">X</button></td></tr>`).join("");
+  $("lineCount").textContent=lines.length;
+  $("lineTotal").textContent=money(total(lines));
+}
+
+function editLine(i){
+  const l=lines[i];
+  lines.splice(i,1);
+  $("fCode").value=l.code;
+  $("fQty").value=String(l.qty);
+  fillPart();
+  renderLines();
+  draftSave();
+  toast("Part moved back to the entry fields. Change it, then press ADD PART.");
+}
+
+function delLine(i){
+  if(!confirm("Remove this part from the job?"))return;
+  lines.splice(i,1);
+  renderLines();
+  draftSave();
+}
+
+function partsTable(ls){
+  if(!ls.length)return "";
+  return `<table><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Amount (UGX)</th></tr></thead><tbody>${ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${l.qty}</td><td>${money(l.amount)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function renderSummary(){
+  const h=headerNow();
+  const missing=[];
+  const e1=headerError(h);
+  if(e1)missing.push(e1);
+  const e2=txError(h);
+  if(e2)missing.push(e2);
+  if($("fCode").value.trim())missing.push("A product code is typed but not added. Press ADD PART or clear it.");
+  $("txWarn").textContent=e2?"":txWarning(h.txid,h.date,h.plate);
+  const rows=[["Transaction Date",h.date],["Repair Station",h.station],["Bike Model",h.bike],["Warranty",h.warranty],["Number Plate",h.plate],["Mileage (km)",h.mileage],["Transaction ID",h.txid],["VIN",h.vin||"(not entered)"]];
+  $("sumHead").innerHTML=rows.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join("");
+  $("sumParts").innerHTML=lines.length?partsTable(lines):"<p class=\"small\">No parts (repair only visit).</p>";
+  $("sumTotal").textContent=money(total(lines));
+  const st=$("sumStatus");
+  if(missing.length){st.className="msg warn";st.textContent="Still needed: "+missing.join(" ");}
+  else{st.className="msg ok";st.textContent="Ready to submit. Check the details above, then press SUBMIT.";}
+}
+
+function draftSave(){
+  const d={lines:lines};
+  FIELDS.forEach(id=>{d[id]=$(id).value;});
+  localStorage.setItem(KEY_DRAFT,JSON.stringify(d));
+  renderSummary();
+}
+
+function loadDraft(){
+  const d=JSON.parse(localStorage.getItem(KEY_DRAFT)||"null")||{};
+  $("fStation").value=settings.station;
+  $("fDate").value=d.fDate||todayIso();
+  $("fBike").value=d.fBike||"";
+  $("fWarranty").value=d.fWarranty||"";
+  $("fPlate").value=d.fPlate||"";
+  $("fMileage").value=d.fMileage||"";
+  $("fTxid").value=d.fTxid||"";
+  $("fVin").value=d.fVin||"";
+  $("fCode").value=d.fCode||"";
+  $("fQty").value=d.fQty||"1";
+  lines=Array.isArray(d.lines)?d.lines:[];
+  fillPart();
+  renderLines();
+  renderSummary();
+}
+
+function resetAfterSubmit(){
+  lines=[];
+  $("fPlate").value="";
+  $("fMileage").value="";
+  $("fTxid").value="";
+  $("fVin").value="";
+  $("fCode").value="";
+  $("fQty").value="1";
+  fillPart();
+  renderLines();
+  draftSave();
+}
+
+/* ---------- job saving ---------- */
+function nextJobId(){
+  settings.seq=(settings.seq||0)+1;
+  saveSettings();
+  return stationCode(settings.station)+"-"+pad2(settings.device)+"-J"+String(settings.seq).padStart(6,"0");
+}
+
+function submitJob(){
+  $("subMsg").textContent="";
+  const h=headerNow();
+  const e=headerError(h)||txError(h);
+  if(e){$("subMsg").textContent=e;toast(e);return;}
+  if($("fCode").value.trim()){
+    $("subMsg").textContent="A product code is typed but not added. Press ADD PART or clear the code box.";
+    return;
+  }
+  const w=txWarning(h.txid,h.date,h.plate);
+  const msg="SUBMIT this job?\n\n"
+    +"Number Plate: "+h.plate+"\n"
+    +"Mileage: "+h.mileage+" km\n"
+    +"Transaction ID: "+h.txid+"\n"
+    +"VIN: "+(h.vin||"(not entered)")+"\n"
+    +(lines.length?"Parts: "+lines.length+" line(s)\n":"No parts (repair only)\n")
+    +"Total: UGX "+money(total(lines))+"\n"
+    +(w?"\nWARNING: "+w+"\n":"")
+    +"\nOK = save this job on this phone.\nCancel = go back and check.";
+  if(!confirm(msg))return;
+  const jobId=nextJobId();
+  jobs.push({
+    jobId:jobId,
+    submitted:stamp(new Date()),
+    status:"PENDING",
+    h:{date:h.date,station:settings.station,bike:h.bike,warranty:h.warranty,plate:h.plate,mileage:h.mileage,txid:h.txid,vin:h.vin},
+    lines:lines.map(l=>({code:l.code,name:l.name,price:l.price,qty:l.qty,amount:l.amount}))
+  });
+  saveJobs();
+  resetAfterSubmit();
+  toast("Job "+jobId+" saved on this phone. It will upload automatically when there is signal.");
+  uploadPending();
+}
+
+/* ---------- CSV and upload ---------- */
+function jobRows(j){
+  const h=j.h, dev=settings.device;
+  const base=lineId=>[j.jobId,lineId,dev,j.submitted,h.station,h.date,h.bike,h.warranty,h.plate,h.mileage,h.txid||"",h.vin||""];
+  if(!j.lines.length)return [base(j.jobId+"-L00").concat(["","","","",""])];
+  return j.lines.map((l,i)=>base(j.jobId+"-L"+pad2(i+1)).concat([l.code,l.name,l.price,l.qty,l.amount]));
+}
+
+function csvCell(v){
+  const s=String(v==null?"":v);
+  return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+}
+
+function csvText(rows){
+  return "\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")+"\r\n";
+}
+
+async function postToCollector(rows){
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),30000);
+  try{
+    const res=await fetch(COLLECTOR_URL,{
+      method:"POST",
+      headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify({key:SECRET_KEY,header:HEAD,rows:rows}),
+      signal:ctrl.signal
+    });
+    const data=await res.json();
+    if(!data.ok)throw new Error(data.error||"collector refused the file");
+    return data;
+  } finally{
+    clearTimeout(timer);
+  }
+}
+
+async function uploadPending(){
+  if(!settings)return;
+  if(!COLLECTOR_READY){setUpStatus("Automatic upload is not set up yet. Use SEND ALL PENDING.");return;}
+  if(uploading)return;
+  if(!countPending()){setUpStatus("All jobs are uploaded. Checked "+clock()+".");renderOutbox();return;}
+  if(!navigator.onLine){setUpStatus("No signal. "+countPending()+" job(s) waiting to upload.");return;}
+  uploading=true;
+  let uploaded=0, failed="";
+  try{
+    for(;;){
+      const batch=jobs.filter(j=>j.status==="PENDING").slice(0,20);
+      if(!batch.length)break;
+      const rows=[];
+      batch.forEach(j=>jobRows(j).forEach(r=>rows.push(r)));
+      const data=await postToCollector(rows);
+      const ok=new Set(data.jobs||[]);
+      let n=0;
+      batch.forEach(j=>{if(ok.has(j.jobId)){j.status="SENT";n++;}});
+      saveJobs();
+      uploaded+=n;
+      if(n===0){failed="the office did not confirm the jobs";break;}
+      await new Promise(r=>setTimeout(r,1000));
+    }
+  } catch(e){
+    failed=e.name==="AbortError"?"timed out":(e.message||"no connection");
+  }
+  uploading=false;
+  const pend=countPending(), t=clock();
+  if(failed)setUpStatus("Upload not completed ("+failed+"). Jobs stay PENDING and will retry automatically.");
+  else if(uploaded>0)setUpStatus("Uploaded "+uploaded+" job(s) at "+t+"."+(pend?" "+pend+" still pending.":""));
+  else setUpStatus("All jobs are uploaded. Checked "+t+".");
+  renderOutbox();
+}
+
+async function shareCsv(text,name){
+  const file=new File([text],name,{type:"text/csv"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:name});
+      return true;
+    }
+  } catch(e){
+    if(e.name==="AbortError")return false;
+  }
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(file);
+  a.download=name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   return true;
 }
 
-/* ---------- SETUP AND LOCK ---------- */
-async function doSetup(){
-  const st=$("suStation").value,dev=parseInt($("suDevice").value,10),pin=$("suPin").value.trim(),pin2=$("suPin2").value.trim();
-  if(!st)return show("suMsg","Choose the station.",false);
-  if(!(dev>=1&&dev<=99))return show("suMsg","Device number must be 1 to 99.",false);
-  if(!/^\d{4,6}$/.test(pin))return show("suMsg","PIN must be 4 to 6 digits.",false);
-  if(pin!==pin2)return show("suMsg","The PINs do not match.",false);
-  settings={station:st,device:dev,pinHash:await sha(pin),seq:0};
-  save(KEY_SET,settings);
-  boot();
-}
-function lockNow(){if(!settings)return;$("lock").classList.add("on");$("pinIn").value="";setTimeout(()=>$("pinIn").focus(),300)}
-async function unlock(){
-  const h=await sha($("pinIn").value.trim());
-  $("pinIn").value="";
-  if(h===settings.pinHash){$("lock").classList.remove("on");$("lockMsg").textContent=""}
-  else{$("lockMsg").textContent="Wrong PIN. Try again."}
-}
-
-/* ---------- FORM ---------- */
-function initForm(){
-  $("fStation").value=settings.station;
-  fillSel("fBike",BIKES,"",true);
-  fillSel("fWarranty",WARRANTY,"",true);
-  fillSel("fQty",[1,2,3,4,5,6,7,8,9].map(String),"1");
-  fillSel("jCat",CATS,SALE_ONLY);
-  if(!$("fDate").value)$("fDate").value=todayStr();
-}
-function updateLookup(){
-  const code=$("fCode").value.trim().toUpperCase(),p=PRICES.get(code),q=parseInt($("fQty").value,10)||0;
-  $("fName").value=code?(p?p.name:"NOT IN PRICE LIST"):"";
-  $("fPrice").value=p?fmt(p.price):"";
-  $("fAmount").value=p?fmt(p.price*q):"";
-}
-function header(){
-  return{date:$("fDate").value,station:$("fStation").value,bike:$("fBike").value,warranty:$("fWarranty").value,plate:$("fPlate").value.trim().toUpperCase(),mileage:$("fMileage").value.trim()};
-}
-function headerError(h){
-  if(!validDate(h.date))return "Pick a transaction date between 2025 and 2035.";
-  if(!h.station)return "The station is not set. Reset the phone setup.";
-  if(!h.bike)return "Choose the bike model.";
-  if(!h.warranty)return "Choose warranty YES or NO.";
-  if(h.plate.length<3)return "Enter the number plate (at least 3 characters).";
-  if(!/^\d+$/.test(h.mileage))return "Enter the mileage in whole kilometres.";
-  return "";
-}
-function addPart(){
-  clearMsg("addMsg");
-  const e=headerError(header());
-  if(e)return show("addMsg",e,false);
-  const code=$("fCode").value.trim().toUpperCase(),p=PRICES.get(code);
-  if(!code)return show("addMsg","Enter the product code.",false);
-  if(!p)return show("addMsg","Product code "+code+" is not in the price list. Check the code.",false);
-  const qty=parseInt($("fQty").value,10);
-  if(!(qty>=1&&qty<=9))return show("addMsg","Quantity must be 1 to 9.",false);
-  lines.push({code,name:p.name,price:p.price,qty,amount:p.price*qty,remarks:$("fRemarks").value.trim()});
-  $("fCode").value="";$("fQty").value="1";$("fRemarks").value="";
-  updateLookup();renderLines();draftSave();$("fCode").focus();
-}
-function renderLines(){
-  $("lineBody").innerHTML=lines.length
-    ?lines.map((l,i)=>`<tr><td>${i+1}</td><td>${htmlEsc(l.code)}</td><td>${htmlEsc(l.name)}</td><td>${l.qty}</td><td class="right">${fmt(l.amount)}</td><td><button class="mini" onclick="editLine(${i})">Edit</button> <button class="mini" onclick="delLine(${i})">X</button></td></tr>`).join("")
-    :'<tr><td colspan="6" class="small">No parts or labour added yet.</td></tr>';
-  $("lineCount").textContent=lines.length;
-  $("lineTotal").textContent=fmt(lines.reduce((s,l)=>s+l.amount,0));
-}
-function editLine(i){
-  const l=lines[i];
-  $("fCode").value=l.code;$("fQty").value=String(l.qty);$("fRemarks").value=l.remarks||"";
-  lines.splice(i,1);updateLookup();renderLines();draftSave();$("fCode").focus();
-}
-function delLine(i){
-  if(!confirm("Remove "+lines[i].name+" from this job?"))return;
-  lines.splice(i,1);renderLines();draftSave();
-}
-function jobFields(){
-  const cat=$("jCat").value;
-  return{cat,desc:cat,labour:"",tech:$("jTech").value.trim(),start:"",finish:"",status:"Completed",notes:""};
-}
-function draftSave(){const d={lines};FIELDS.forEach(f=>d[f]=$(f).value);save(KEY_DRAFT,d)}
-function draftLoad(){
-  const d=load(KEY_DRAFT,null);
-  if(!d)return;
-  FIELDS.forEach(f=>{if(d[f]!==undefined)$(f).value=d[f]});
-  lines=Array.isArray(d.lines)?d.lines:[];
-}
-function resetAfterSubmit(){
-  lines=[];
-  $("fPlate").value="";$("fMileage").value="";$("fCode").value="";$("fQty").value="1";$("fRemarks").value="";
-  $("jCat").value=SALE_ONLY;
-  updateLookup();renderLines();draftSave();
-}
-
-/* ---------- SUBMIT ---------- */
-function nextJobId(st){
-  settings.seq=(settings.seq||0)+1;
-  save(KEY_SET,settings);
-  return stationCode(st)+"-"+pad(settings.device)+"-J"+pad(settings.seq,6);
-}
-function submitJob(){
-  clearMsg("subMsg");
-  const h=header(),e=headerError(h);
-  if(e)return show("subMsg",e,false);
-  const j=jobFields();
-  if(!j.cat)return show("subMsg","Choose the repair category.",false);
-  if($("fCode").value.trim())return show("subMsg","A product code is typed but not added yet. Press ADD PART, or clear the product code.",false);
-  if(!lines.length&&j.cat===SALE_ONLY)return show("subMsg","Add at least one spare part or labour line for a counter sale.",false);
-  const total=lines.reduce((s,l)=>s+l.amount,0);
-  if(!confirm("SUBMIT this job?\n\nStation: "+h.station+"\nPlate: "+h.plate+"\nLines: "+lines.length+"\nTotal: UGX "+fmt(total)+"\n\nOK = save this job on this phone."))return;
-
-  const jobId=nextJobId(h.station);
-  lines.forEach((l,i)=>{l.id=jobId+"-L"+pad(i+1)});
-  const job={jobId,submitted:stampNow(),status:"PENDING",h,j,lines:lines.map(l=>({...l}))};
-  jobs.push(job);
-  save(KEY_JOBS,jobs);
-  resetAfterSubmit();
-  toast("Job "+jobId+" saved on this phone. It will upload automatically when there is signal.",true);
-  uploadPending();
-}
-
-/* ---------- FILES AND AUTOMATIC UPLOAD ---------- */
-function jobRows(jb){
-  const dev=pad(settings.device),h=jb.h,j=jb.j;
-  const base=lineId=>[jb.jobId,lineId,dev,jb.submitted,h.station,h.date,h.bike,h.warranty,h.plate,h.mileage,j.tech,j.cat,j.desc,j.labour,j.start,j.finish,j.status,j.notes];
-  if(!jb.lines.length)return [base(jb.jobId+"-L00").concat(["","","","","",""])];
-  return jb.lines.map(l=>base(l.id).concat([l.code,l.name,l.price,l.qty,l.amount,l.remarks||""]));
-}
-function csvText(list){
-  return "\uFEFF"+[HEAD,...list.flatMap(jobRows)].map(r=>r.map(esc).join(",")).join("\r\n");
-}
-function setUpStatus(t){
-  lastUpNote=t;
-  const a=$("upStatus"),b=$("setUp");
-  if(a)a.textContent=t;
-  if(b)b.textContent=t;
-}
-async function uploadPending(){
-  if(!settings||uploading)return;
-  if(!COLLECTOR_READY){setUpStatus("Automatic upload is not set up yet. Use SEND ALL PENDING.");return}
+async function sendPending(){
   const pend=jobs.filter(j=>j.status==="PENDING");
-  if(!pend.length){setUpStatus("All jobs are uploaded. Checked "+stampNow()+".");return}
-  if(!navigator.onLine){setUpStatus("No signal. "+pend.length+" job(s) waiting to upload.");return}
-  uploading=true;
-  const batch=pend.slice(0,20);
-  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),30000);
-  try{
-    const res=await fetch(COLLECTOR_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:SECRET_KEY,rows:batch.flatMap(jobRows)}),signal:ctrl.signal});
-    const data=await res.json();
-    if(!data.ok)throw new Error(data.error||"the office server refused the upload");
-    const ids=batch.map(j=>j.jobId).filter(id=>data.jobs.includes(id));
-    markSent(ids);
-    const left=jobs.filter(j=>j.status==="PENDING").length;
-    setUpStatus(left?"Uploaded "+ids.length+" job(s). "+left+" still waiting.":"Uploaded "+ids.length+" job(s) at "+stampNow()+".");
-    if(left&&ids.length)setTimeout(()=>uploadPending(),1000);
-  }catch(err){
-    const why=err.name==="AbortError"?"timed out":(err.message||"no connection");
-    setUpStatus("Upload not completed ("+why+"). Jobs stay PENDING and will retry automatically.");
-  }finally{
-    clearTimeout(timer);
-    uploading=false;
+  if(!pend.length){toast("No pending jobs to send.");return;}
+  const rows=[HEAD];
+  pend.forEach(j=>jobRows(j).forEach(r=>rows.push(r)));
+  const name=stationCode(settings.station)+"-"+pad2(settings.device)+"_PENDING_"+fileStamp()+".csv";
+  const shared=await shareCsv(csvText(rows),name);
+  if(!shared)return;
+  if(confirm("Was the file sent to the office?\n\nOK = mark these "+pend.length+" job(s) as SENT.\nCancel = keep them PENDING.")){
+    const ids=new Set(pend.map(j=>j.jobId));
+    jobs.forEach(j=>{if(ids.has(j.jobId))j.status="SENT";});
+    saveJobs();
   }
-}
-function afterShare(res,ids){
-  if(res==="cancelled"){toast("Not sent. The job stays PENDING in Outbox.",false);return}
-  if(res==="downloaded"){toast("File downloaded. Share it from Files / Downloads, then mark it as sent in Outbox.",true);return}
-  if(confirm("Was the file sent to the office?\n\nOK = mark as SENT\nCancel = keep as PENDING")){
-    markSent(ids);toast("Marked as SENT.",true);
-  }else{
-    toast("Kept as PENDING. Send it again from Outbox.",false);
-  }
-}
-async function shareCsv(text,name){
-  const file=new File([text],name,{type:"text/csv"});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{
-      await navigator.share({files:[file],title:"Station file "+name,text:"Station entry file for the office"});
-      return "shared";
-    }catch(err){
-      if(err.name==="AbortError")return "cancelled";
-    }
-  }
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(file);a.download=name;
-  document.body.appendChild(a);a.click();a.remove();
-  return "downloaded";
-}
-function markSent(ids){
-  jobs.forEach(j=>{if(ids.includes(j.jobId))j.status="SENT"});
-  save(KEY_JOBS,jobs);
   renderOutbox();
 }
-function sendPending(){
-  const pend=jobs.filter(j=>j.status==="PENDING");
-  if(!pend.length)return toast("Nothing pending to send.",false);
-  const ids=pend.map(j=>j.jobId);
-  const name=stationCode(settings.station)+"-"+pad(settings.device)+"_PENDING_"+stampFile()+".csv";
-  shareCsv(csvText(pend),name).then(res=>afterShare(res,ids));
+
+/* ---------- outbox and settings ---------- */
+function jobBox(j){
+  const h=j.h;
+  const txTxt=h.txid?esc(h.txid):"<i>not recorded (job made in older app)</i>";
+  const vinTxt=h.vin?esc(h.vin):"<i>not entered</i>";
+  const parts=j.lines.length?partsTable(j.lines):"<p>Repair-only visit (no parts).</p>";
+  const del=j.status==="PENDING"?`<button class="tiny danger" onclick="deleteJob('${esc(j.jobId)}')">Delete</button>`:"";
+  return `<div class="card job">
+    <b>${esc(j.jobId)}</b> <span class="tag ${j.status==="SENT"?"sent":"pend"}">${j.status}</span>
+    <p>Transaction Date: ${esc(h.date)} | ${esc(h.station)} | ${esc(h.bike)} | Warranty ${esc(h.warranty)}</p>
+    <p>Number Plate: <b>${esc(h.plate)}</b> | Mileage: ${esc(h.mileage)} km</p>
+    <p>Transaction ID: ${txTxt} | VIN: ${vinTxt}</p>
+    ${parts}
+    <p>Total: UGX ${money(total(j.lines))}</p>
+    ${del}
+  </div>`;
 }
 
-/* ---------- OUTBOX, PRICES, SETTINGS ---------- */
-function jobTotal(j){return j.lines.reduce((s,l)=>s+l.amount,0)}
 function renderOutbox(){
-  const pend=jobs.filter(j=>j.status==="PENDING").length;
-  $("pendCount").textContent=pend;
-  $("sentCount").textContent=jobs.length-pend;
-  $("outList").innerHTML=jobs.length?jobs.slice().reverse().map(j=>{
-    const del=j.status==="PENDING"?`<button class="mini" onclick="delJob('${j.jobId}')">Delete</button>`:"";
-    return `<div class="box"><b>${j.jobId}</b> &nbsp;<span class="${j.status==="PENDING"?"pend":"sentt"}">${j.status}</span><br>${htmlEsc(j.h.date)} · ${htmlEsc(j.h.plate)} · ${htmlEsc(j.j.cat)}<br>Lines: ${j.lines.length} · UGX ${fmt(jobTotal(j))} &nbsp;${del}</div>`;
-  }).join(""):'<p class="small">No jobs saved on this phone yet.</p>';
+  $("pendCount").textContent=countPending();
+  $("sentCount").textContent=jobs.filter(j=>j.status==="SENT").length;
+  $("upStatus").textContent=lastUpNote;
+  const list=jobs.slice().reverse();
+  $("outList").innerHTML=list.length?list.map(jobBox).join(""):'<p class="small">No jobs on this phone yet.</p>';
 }
-function delJob(id){
-  if(!confirm("Delete pending job "+id+" from this phone? This cannot be undone."))return;
-  jobs=jobs.filter(j=>j.jobId!==id);
-  save(KEY_JOBS,jobs);renderOutbox();
+
+function deleteJob(id){
+  const j=jobs.find(x=>x.jobId===id);
+  if(!j||j.status!=="PENDING")return;
+  if(!confirm("Delete job "+id+" from this phone? It has not been uploaded yet."))return;
+  jobs=jobs.filter(x=>x.jobId!==id);
+  saveJobs();
+  renderOutbox();
 }
-function renderPrices(){
-  const PL=window.PRICE_LIST||{version:"NOT LOADED",items:[]},q=$("pSearch").value.trim().toLowerCase();
-  $("pInfo").textContent=PL.version+" · "+PL.items.length+" rows";
-  const hits=PL.items.filter(([c,n])=>!q||String(c).toLowerCase().includes(q)||n.toLowerCase().includes(q)).slice(0,150);
-  $("pBody").innerHTML=hits.map(([c,n,p])=>`<tr><td>${htmlEsc(c)}</td><td>${htmlEsc(n)}</td><td class="right">${fmt(p)}</td></tr>`).join("");
-}
+
 function renderSettings(){
-  $("setInfo").innerHTML="Station: <b>"+htmlEsc(settings.station)+"</b><br>Device: <b>"+pad(settings.device)+"</b><br>Pending jobs: <b>"+jobs.filter(j=>j.status==="PENDING").length+"</b>";
+  $("setInfo").innerHTML="Station: <b>"+esc(settings.station)+"</b><br>Device: <b>"+pad2(settings.device)+"</b>";
 }
+
 function clearSent(){
   const n=jobs.filter(j=>j.status==="SENT").length;
-  if(!n)return toast("No sent jobs to clear.",false);
-  if(!confirm("Remove "+n+" SENT job(s) from this phone? Pending jobs are kept."))return;
-  jobs=jobs.filter(j=>j.status==="PENDING");
-  save(KEY_JOBS,jobs);renderOutbox();renderSettings();
-  toast("Sent history cleared.",true);
+  if(!n){toast("No sent jobs to clear.");return;}
+  if(!confirm("Remove "+n+" sent job(s) from this phone's history? They stay in the office records."))return;
+  jobs=jobs.filter(j=>j.status!=="SENT");
+  saveJobs();
+  renderOutbox();
 }
-function go(id,btn){
-  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
-  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("on"));
-  $(id).classList.add("on");btn.classList.add("on");
-  if(id==="s-out")renderOutbox();
-  if(id==="s-prices")renderPrices();
-  if(id==="s-set"){renderSettings();setUpStatus(upNoteText())}
-  window.scrollTo(0,0);
-}
-let lastUpNote="";
-function upNoteText(){return lastUpNote}
 
-/* ---------- BOOT ---------- */
+/* ---------- start-up ---------- */
+function prepareApp(){
+  $("hdr").textContent="Station "+settings.station+" | Device "+pad2(settings.device);
+  loadDraft();
+}
+
 function boot(){
-  settings=load(KEY_SET,null);
-  if(!settings){
-    fillSel("suStation",STATIONS.map(s=>s[0]),"",true);
-    $("setup").classList.add("on");
-    $("app").style.display="none";
-    $("lock").classList.remove("on");
-    return;
-  }
-  $("setup").classList.remove("on");
-  $("app").style.display="block";
-  $("hdr").textContent=settings.station+" · Device "+pad(settings.device);
-  jobs=load(KEY_JOBS,[]);
-  initForm();draftLoad();renderLines();updateLookup();renderOutbox();renderSettings();
-  if(!loadPrices())toast("Price list not loaded. Connect to the internet once, then reopen the app.",false);
-  lockNow();
+  buildSelects();
+  loadPrices();
+  jobs=JSON.parse(localStorage.getItem(KEY_JOBS)||"[]");
+  settings=JSON.parse(localStorage.getItem(KEY_SET)||"null");
+  if(!settings){showSetup();return;}
+  prepareApp();
+  showLock();
   uploadPending();
 }
-document.addEventListener("input",draftSave);
-document.addEventListener("change",draftSave);
-$("fCode").addEventListener("input",updateLookup);
-document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){hiddenAt=Date.now();return}
-  if(settings&&Date.now()-hiddenAt>120000)lockNow();
-  if(settings)uploadPending();
+
+$("pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")unlock();});
+["fDate","fBike","fWarranty","fPlate","fMileage","fTxid","fVin","fCode","fQty"].forEach(id=>{
+  const el=$(id);
+  el.addEventListener("input",()=>{fillPart();draftSave();});
+  el.addEventListener("change",()=>{fillPart();draftSave();});
 });
-window.addEventListener("online",()=>uploadPending());
-setInterval(()=>{if(!document.hidden)uploadPending()},5*60*1000);
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+window.addEventListener("online",uploadPending);
+setInterval(uploadPending,300000);
+
 boot();
+
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
 </script>
 </body>
 </html>
