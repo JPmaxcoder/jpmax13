@@ -182,6 +182,6 @@ window.PRICE_LIST = {
 ["INT-013","Ignition Switch Bracket",5600],
 ["INT-014","Flasher Relay",5900],
 ["INT-015","Handlebar Clamp Plate",10000],
-["123","Labour Fees",2000]
+["SPO2O123","Labour Fees",2000]
   ]
 };
