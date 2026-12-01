@@ -64,7 +64,7 @@ nav button.on{background:#1f4e79;color:#fff}
     <h2>First-time setup for this phone</h2>
     <label>Repair Station (cannot be changed later on this phone)</label>
     <select id="suStation"></select>
-    <label>Device number (1 to 99)</label>
+    <label>Device number (1 to 99, unique at this station)</label>
     <input id="suDevice" type="number" min="1" max="99" value="1">
     <label>PIN (4 to 6 digits)</label>
     <input id="suPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
@@ -135,10 +135,9 @@ nav button.on{background:#1f4e79;color:#fff}
     <section id="s-out" class="view hidden">
       <h2>Outbox</h2>
       <div class="card">
-        <p>Pending: <b id="pendCount">0</b> | Sent: <b id="sentCount">0</b></p>
+        <p>Waiting to upload: <b id="pendCount">0</b> | Confirmed by office: <b id="sentCount">0</b></p>
         <p id="upStatus" class="msg"></p>
-        <p class="small">Jobs upload automatically when there is signal. Use SEND ALL PENDING only as a manual backup.</p>
-        <button onclick="sendPending()">SEND ALL PENDING</button>
+        <p class="small">Every job uploads automatically as soon as the phone has signal, and keeps retrying. A job stays here until the office confirms it. Nothing needs to be sent by hand.</p>
       </div>
       <div id="outList"></div>
     </section>
@@ -159,7 +158,6 @@ nav button.on{background:#1f4e79;color:#fff}
         <p id="setInfo"></p>
         <p id="setUp" class="small"></p>
         <button onclick="lockNow()">LOCK NOW</button>
-        <button class="secondary" onclick="clearSent()">CLEAR SENT HISTORY</button>
       </div>
     </section>
 
@@ -176,10 +174,11 @@ nav button.on{background:#1f4e79;color:#fff}
 
 <script src="prices.js"></script>
 <script>
-const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft";
+const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft", KEY_SYNC="mocoo_sync_v3";
 const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbxEyZdCJEN2kdLQ1iMrQRdH9SYBdiYunn3bUieQEgv079jaHyqae_J6vVA_G3-sRfk/exec";
 const SECRET_KEY="JP-collector-2026-k7Q9x";
 const COLLECTOR_READY = COLLECTOR_URL.indexOf("PASTE") < 0;
+const RETRY_EVERY=60000;
 
 const STATIONS=[["IGA","Iganga"],["JIN","Jinja"],["KAM","Kamwokya"],["KAW","Kawempe"],["KIS","Kisenyi"],["LUW","Luweero"],["LUZ","Luzira"],["MUK","Mukono"],["NAM","Namasuba"],["NAN","Nansana"],["NAT","Nateete"],["OKA","Old Kampala"]];
 const BIKES=["EV-S500","EV-S300"];
@@ -198,7 +197,6 @@ function pad2(n){return String(n).padStart(2,"0");}
 function todayIso(){const d=new Date();return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
 function stamp(d){return todayIsoOf(d)+" "+pad2(d.getHours())+":"+pad2(d.getMinutes());}
 function todayIsoOf(d){return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
-function fileStamp(){const d=new Date();return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+"_"+pad2(d.getHours())+pad2(d.getMinutes());}
 function clock(){return new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
 function total(ls){return ls.reduce((s,l)=>s+Number(l.amount||0),0);}
 function countPending(){return jobs.filter(j=>j.status==="PENDING").length;}
@@ -449,7 +447,7 @@ function submitJob(){
     +(lines.length?"Parts: "+lines.length+" line(s)\n":"No parts (repair only)\n")
     +"Total: UGX "+money(total(lines))+"\n"
     +(w?"\nWARNING: "+w+"\n":"")
-    +"\nOK = save this job on this phone.\nCancel = go back and check.";
+    +"\nOK = save and upload now.\nCancel = go back and check.";
   if(!confirm(msg))return;
   const jobId=nextJobId();
   jobs.push({
@@ -461,25 +459,16 @@ function submitJob(){
   });
   saveJobs();
   resetAfterSubmit();
-  toast("Job "+jobId+" saved on this phone. It will upload automatically when there is signal.");
+  toast("Job "+jobId+" saved. Uploading now.");
   uploadPending();
 }
 
-/* ---------- CSV and upload ---------- */
+/* ---------- rows and upload ---------- */
 function jobRows(j){
   const h=j.h, dev=settings.device;
   const base=lineId=>[j.jobId,lineId,dev,j.submitted,h.station,h.date,h.bike,h.warranty,h.plate,h.mileage,h.txid||"",h.vin||""];
   if(!j.lines.length)return [base(j.jobId+"-L00").concat(["","","","",""])];
   return j.lines.map((l,i)=>base(j.jobId+"-L"+pad2(i+1)).concat([l.code,l.name,l.price,l.qty,l.amount]));
-}
-
-function csvCell(v){
-  const s=String(v==null?"":v);
-  return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
-}
-
-function csvText(rows){
-  return "\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")+"\r\n";
 }
 
 async function postToCollector(rows){
@@ -493,34 +482,41 @@ async function postToCollector(rows){
       signal:ctrl.signal
     });
     const data=await res.json();
-    if(!data.ok)throw new Error(data.error||"collector refused the file");
+    if(!data.ok)throw new Error(data.error||"the office server refused the upload");
     return data;
   } finally{
     clearTimeout(timer);
   }
 }
 
+/* Uploads every PENDING job. A job becomes SENT only when the collector
+   names it in its reply. Jobs not confirmed stay PENDING and are retried
+   on the next run (every minute, when the phone comes online, when the
+   app is opened, and right after each SUBMIT). */
 async function uploadPending(){
   if(!settings)return;
-  if(!COLLECTOR_READY){setUpStatus("Automatic upload is not set up yet. Use SEND ALL PENDING.");return;}
+  if(!COLLECTOR_READY){setUpStatus("Automatic upload is not set up yet. Contact the office.");return;}
   if(uploading)return;
   if(!countPending()){setUpStatus("All jobs are uploaded. Checked "+clock()+".");renderOutbox();return;}
-  if(!navigator.onLine){setUpStatus("No signal. "+countPending()+" job(s) waiting to upload.");return;}
+  if(!navigator.onLine){setUpStatus("No signal. "+countPending()+" job(s) waiting. They upload automatically when signal returns.");renderOutbox();return;}
   uploading=true;
-  let uploaded=0, failed="";
+  setUpStatus("Uploading "+countPending()+" job(s)...");
+  const tried=new Set();
+  let failed="";
   try{
     for(;;){
-      const batch=jobs.filter(j=>j.status==="PENDING").slice(0,20);
+      const batch=jobs.filter(j=>j.status==="PENDING"&&!tried.has(j.jobId)).slice(0,20);
       if(!batch.length)break;
       const rows=[];
       batch.forEach(j=>jobRows(j).forEach(r=>rows.push(r)));
       const data=await postToCollector(rows);
       const ok=new Set(data.jobs||[]);
-      let n=0;
-      batch.forEach(j=>{if(ok.has(j.jobId)){j.status="SENT";n++;}});
+      batch.forEach(j=>{
+        tried.add(j.jobId);
+        if(ok.has(j.jobId))j.status="SENT";
+      });
       saveJobs();
-      uploaded+=n;
-      if(n===0){failed="the office did not confirm the jobs";break;}
+      renderOutbox();
       await new Promise(r=>setTimeout(r,1000));
     }
   } catch(e){
@@ -528,45 +524,9 @@ async function uploadPending(){
   }
   uploading=false;
   const pend=countPending(), t=clock();
-  if(failed)setUpStatus("Upload not completed ("+failed+"). Jobs stay PENDING and will retry automatically.");
-  else if(uploaded>0)setUpStatus("Uploaded "+uploaded+" job(s) at "+t+"."+(pend?" "+pend+" still pending.":""));
+  if(failed)setUpStatus("Upload stopped ("+failed+"). "+pend+" job(s) waiting. Retrying automatically.");
+  else if(pend)setUpStatus("The office has not confirmed "+pend+" job(s) yet. Retrying automatically. Checked "+t+".");
   else setUpStatus("All jobs are uploaded. Checked "+t+".");
-  renderOutbox();
-}
-
-async function shareCsv(text,name){
-  const file=new File([text],name,{type:"text/csv"});
-  try{
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:name});
-      return true;
-    }
-  } catch(e){
-    if(e.name==="AbortError")return false;
-  }
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(file);
-  a.download=name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-  return true;
-}
-
-async function sendPending(){
-  const pend=jobs.filter(j=>j.status==="PENDING");
-  if(!pend.length){toast("No pending jobs to send.");return;}
-  const rows=[HEAD];
-  pend.forEach(j=>jobRows(j).forEach(r=>rows.push(r)));
-  const name=stationCode(settings.station)+"-"+pad2(settings.device)+"_PENDING_"+fileStamp()+".csv";
-  const shared=await shareCsv(csvText(rows),name);
-  if(!shared)return;
-  if(confirm("Was the file sent to the office?\n\nOK = mark these "+pend.length+" job(s) as SENT.\nCancel = keep them PENDING.")){
-    const ids=new Set(pend.map(j=>j.jobId));
-    jobs.forEach(j=>{if(ids.has(j.jobId))j.status="SENT";});
-    saveJobs();
-  }
   renderOutbox();
 }
 
@@ -576,9 +536,9 @@ function jobBox(j){
   const txTxt=h.txid?esc(h.txid):"<i>not recorded (job made in older app)</i>";
   const vinTxt=h.vin?esc(h.vin):"<i>not entered</i>";
   const parts=j.lines.length?partsTable(j.lines):"<p>Repair-only visit (no parts).</p>";
-  const del=j.status==="PENDING"?`<button class="tiny danger" onclick="deleteJob('${esc(j.jobId)}')">Delete</button>`:"";
+  const del=j.status==="PENDING"?`<button class="tiny danger" onclick="deleteJob('${esc(j.jobId)}')">Delete (not uploaded)</button>`:"";
   return `<div class="card job">
-    <b>${esc(j.jobId)}</b> <span class="tag ${j.status==="SENT"?"sent":"pend"}">${j.status}</span>
+    <b>${esc(j.jobId)}</b> <span class="tag ${j.status==="SENT"?"sent":"pend"}">${j.status==="SENT"?"CONFIRMED":"WAITING"}</span>
     <p>Transaction Date: ${esc(h.date)} | ${esc(h.station)} | ${esc(h.bike)} | Warranty ${esc(h.warranty)}</p>
     <p>Number Plate: <b>${esc(h.plate)}</b> | Mileage: ${esc(h.mileage)} km</p>
     <p>Transaction ID: ${txTxt} | VIN: ${vinTxt}</p>
@@ -599,23 +559,14 @@ function renderOutbox(){
 function deleteJob(id){
   const j=jobs.find(x=>x.jobId===id);
   if(!j||j.status!=="PENDING")return;
-  if(!confirm("Delete job "+id+" from this phone? It has not been uploaded yet."))return;
+  if(!confirm("Delete job "+id+" from this phone? It has not been received by the office, so it will be lost."))return;
   jobs=jobs.filter(x=>x.jobId!==id);
   saveJobs();
   renderOutbox();
 }
 
 function renderSettings(){
-  $("setInfo").innerHTML="Station: <b>"+esc(settings.station)+"</b><br>Device: <b>"+pad2(settings.device)+"</b>";
-}
-
-function clearSent(){
-  const n=jobs.filter(j=>j.status==="SENT").length;
-  if(!n){toast("No sent jobs to clear.");return;}
-  if(!confirm("Remove "+n+" sent job(s) from this phone's history? They stay in the office records."))return;
-  jobs=jobs.filter(j=>j.status!=="SENT");
-  saveJobs();
-  renderOutbox();
+  $("setInfo").innerHTML="Station: <b>"+esc(settings.station)+"</b><br>Device: <b>"+pad2(settings.device)+"</b><br>Waiting to upload: <b>"+countPending()+"</b>";
 }
 
 /* ---------- start-up ---------- */
@@ -624,10 +575,21 @@ function prepareApp(){
   loadDraft();
 }
 
+/* One-time: every job previously marked SENT goes back to PENDING so it
+   uploads again. The collector skips lines it already holds, so nothing
+   is duplicated. */
+function migrateSync(){
+  if(localStorage.getItem(KEY_SYNC))return;
+  jobs.forEach(j=>{if(j.status==="SENT")j.status="PENDING";});
+  saveJobs();
+  localStorage.setItem(KEY_SYNC,"done");
+}
+
 function boot(){
   buildSelects();
   loadPrices();
   jobs=JSON.parse(localStorage.getItem(KEY_JOBS)||"[]");
+  migrateSync();
   settings=JSON.parse(localStorage.getItem(KEY_SET)||"null");
   if(!settings){showSetup();return;}
   prepareApp();
@@ -636,13 +598,13 @@ function boot(){
 }
 
 $("pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")unlock();});
-["fDate","fBike","fWarranty","fPlate","fMileage","fTxid","fVin","fCode","fQty"].forEach(id=>{
+FIELDS.forEach(id=>{
   const el=$(id);
   el.addEventListener("input",()=>{fillPart();draftSave();});
   el.addEventListener("change",()=>{fillPart();draftSave();});
 });
 window.addEventListener("online",uploadPending);
-setInterval(uploadPending,300000);
+setInterval(uploadPending,RETRY_EVERY);
 
 boot();
 
