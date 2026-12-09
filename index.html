@@ -24,7 +24,7 @@ input[readonly]{background:#e9ecef}
 button{padding:11px 14px;font-size:15px;border:0;border-radius:6px;background:#1f4e79;color:#fff;margin:6px 4px 6px 0;cursor:pointer}
 button.big{width:100%;padding:14px;font-size:17px;background:#2e7d32}
 button.secondary{background:#6c757d}
-button.tiny{padding:5px 8px;font-size:13px;margin:0}
+button.tiny{padding:5px 8px;font-size:13px;margin:0 4px 0 0}
 button.danger{background:#b71c1c}
 table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
 th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
@@ -42,7 +42,9 @@ nav button.on{background:#1f4e79;color:#fff}
 .tag{font-size:12px;padding:2px 6px;border-radius:4px;color:#fff}
 .tag.pend{background:#e65100}
 .tag.sent{background:#2e7d32}
+.tag.bad{background:#b71c1c}
 .job{border-left:4px solid #1f4e79}
+.editbar{background:#fff8e1;border-left:4px solid #e65100}
 </style>
 </head>
 <body>
@@ -50,7 +52,6 @@ nav button.on{background:#1f4e79;color:#fff}
   <h1>JP - The station Entry</h1>
   <small id="hdr"></small>
 </header>
-
 <main>
   <section id="lock" class="card">
     <h2>Enter PIN</h2>
@@ -59,7 +60,6 @@ nav button.on{background:#1f4e79;color:#fff}
     <button onclick="unlock()">OPEN</button>
     <p id="lockMsg" class="msg"></p>
   </section>
-
   <section id="setup" class="card hidden">
     <h2>First-time setup for this phone</h2>
     <label>Repair Station (cannot be changed later on this phone)</label>
@@ -73,11 +73,14 @@ nav button.on{background:#1f4e79;color:#fff}
     <button onclick="saveSetup()">SAVE SETUP</button>
     <p id="suMsg" class="msg"></p>
   </section>
-
   <div id="app" class="hidden">
-
     <section id="s-new" class="view">
-      <h2>New Job</h2>
+      <h2 id="newTitle">New Job</h2>
+      <div id="editBar" class="card editbar hidden">
+        <b>Editing job <span id="editIdTxt"></span></b>
+        <p class="small">Change anything below, then press SAVE CHANGES at the bottom. Parts you remove here are removed at the office too.</p>
+        <button class="secondary" onclick="cancelEdit()">CANCEL EDIT</button>
+      </div>
       <div class="card">
         <h3>1. Visit and sale details</h3>
         <label>Transaction Date</label>
@@ -98,7 +101,6 @@ nav button.on{background:#1f4e79;color:#fff}
         <label>VIN (optional)</label>
         <input id="fVin" maxlength="40" autocapitalize="characters">
       </div>
-
       <div class="card">
         <h3>2. Spare parts on this visit (optional)</h3>
         <label>Product Code</label>
@@ -120,28 +122,34 @@ nav button.on{background:#1f4e79;color:#fff}
         </table>
         <p>Parts on this visit: <b id="lineCount">0</b> | Total: UGX <b id="lineTotal">0</b></p>
       </div>
-
       <div class="card">
         <h3>3. Check before SUBMIT</h3>
         <table><tbody id="sumHead"></tbody></table>
         <div id="sumParts"></div>
         <p>Total: UGX <b id="sumTotal">0</b></p>
         <p id="sumStatus" class="msg"></p>
-        <button class="big" onclick="submitJob()">SUBMIT</button>
+        <button id="btnSubmit" class="big" onclick="submitJob()">SUBMIT</button>
         <p id="subMsg" class="msg"></p>
       </div>
     </section>
-
     <section id="s-out" class="view hidden">
       <h2>Outbox</h2>
       <div class="card">
         <p>Waiting to upload: <b id="pendCount">0</b> | Confirmed by office: <b id="sentCount">0</b></p>
+        <p id="refCount" class="warn"></p>
         <p id="upStatus" class="msg"></p>
-        <p class="small">Every job uploads automatically as soon as the phone has signal, and keeps retrying. A job stays here until the office confirms it. Nothing needs to be sent by hand.</p>
+        <p class="small">Every job and every edit uploads automatically as soon as the phone has signal, and keeps retrying. A job stays here until the office confirms it. Nothing needs to be sent by hand.</p>
       </div>
+      <div class="card">
+        <h3>Jobs at the office (last 30 days)</h3>
+        <p class="small">Load this station's recent jobs from the office to edit one, including a job entered on another phone at this station.</p>
+        <button onclick="loadOffice()">LOAD RECENT JOBS</button>
+        <p id="offMsg" class="msg"></p>
+        <div id="offList"></div>
+      </div>
+      <h3>On this phone</h3>
       <div id="outList"></div>
     </section>
-
     <section id="s-prices" class="view hidden">
       <h2>Price list (view only)</h2>
       <p id="pInfo" class="small"></p>
@@ -151,7 +159,6 @@ nav button.on{background:#1f4e79;color:#fff}
         <tbody id="pBody"></tbody>
       </table>
     </section>
-
     <section id="s-set" class="view hidden">
       <h2>This phone</h2>
       <div class="card">
@@ -160,7 +167,6 @@ nav button.on{background:#1f4e79;color:#fff}
         <button onclick="lockNow()">LOCK NOW</button>
       </div>
     </section>
-
     <nav>
       <button data-s="s-new" onclick="show('s-new')">New Job</button>
       <button data-s="s-out" onclick="show('s-out')">Outbox</button>
@@ -169,26 +175,22 @@ nav button.on{background:#1f4e79;color:#fff}
     </nav>
   </div>
 </main>
-
 <div id="toast"></div>
-
 <script src="prices.js"></script>
 <script>
-const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft", KEY_SYNC="mocoo_sync_v3";
+const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft", KEY_EDIT="mocoo_edit", KEY_SYNC="mocoo_sync_v3";
 const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbw8rUhRNlQjTCspZ4lSObJoiRcOpx3E7nxWQAPppu3I660dKaC9BWqWsxz4RwKmlSF2/exec";
 const SECRET_KEY="JP-collector-2026-k7Q9x";
 const COLLECTOR_READY = COLLECTOR_URL.indexOf("PASTE") < 0;
 const RETRY_EVERY=60000;
-
 const STATIONS=[["IGA","Iganga"],["JIN","Jinja"],["KAM","Kamwokya"],["KAW","Kawempe"],["KIS","Kisenyi"],["LUW","Luweero"],["LUZ","Luzira"],["MUK","Mukono"],["NAM","Namasuba"],["NAN","Nansana"],["NAT","Nateete"],["OKA","Old Kampala"]];
 const BIKES=["EV-S500","EV-S300"];
 const WARRANTY=["YES","NO"];
 const FIELDS=["fDate","fBike","fWarranty","fPlate","fMileage","fTxid","fVin","fCode","fQty"];
 const HEAD=["Job ID","Line ID","Device ID","Submitted On","Repair Station","Transaction Date","Bike Model","Warranty","Number Plate","Mileage (km)","Transaction ID","VIN","Product Code","Spare Part Name","Unit Price (UGX)","Quantity","Amount (UGX)"];
-
 let settings=null, jobs=[], lines=[], lastUpNote="", uploading=false, locked=true, hiddenAt=0;
+let editId=null, carryLid=null, officeJobs=[];
 const codeMap={};
-
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -205,10 +207,10 @@ function priceItems(){return (window.PRICE_LIST&&window.PRICE_LIST.items)||[];}
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),4000);}
 function setUpStatus(t){lastUpNote=t;if($("upStatus"))$("upStatus").textContent=t;if($("setUp"))$("setUp").textContent=t;}
 async function sha(t){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("");}
-
 function saveSettings(){localStorage.setItem(KEY_SET,JSON.stringify(settings));}
 function saveJobs(){localStorage.setItem(KEY_JOBS,JSON.stringify(jobs));}
-
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function cnt(x){return Array.isArray(x)?x.length:(Number(x)||0);}
 /* ---------- screens ---------- */
 function showSetup(){$("lock").classList.add("hidden");$("app").classList.add("hidden");$("setup").classList.remove("hidden");}
 function showLock(){$("app").classList.add("hidden");$("setup").classList.add("hidden");$("lock").classList.remove("hidden");$("pinIn").value="";$("lockMsg").textContent="";locked=true;}
@@ -222,7 +224,6 @@ function show(id){
   if(id==="s-set")renderSettings();
 }
 function lockNow(){showLock();}
-
 /* ---------- setup and PIN ---------- */
 function buildSelects(){
   $("suStation").innerHTML=STATIONS.map(s=>`<option value="${esc(s[1])}">${esc(s[1])} (${s[0]})</option>`).join("");
@@ -231,12 +232,10 @@ function buildSelects(){
   $("fQty").innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<option>${n}</option>`).join("");
   $("codeList").innerHTML=priceItems().map(it=>`<option value="${esc(it[0])}">${esc(it[1])}</option>`).join("");
 }
-
 function loadPrices(){
   priceItems().forEach(it=>{codeMap[String(it[0]).toUpperCase()]=it;});
   if(!priceItems().length)toast("Price list not loaded. Connect to the internet once, then reopen the app.");
 }
-
 async function saveSetup(){
   const st=$("suStation").value, dev=parseInt($("suDevice").value,10), p1=$("suPin").value, p2=$("suPin2").value;
   if(!st){$("suMsg").textContent="Choose the station.";return;}
@@ -250,21 +249,18 @@ async function saveSetup(){
   toast("Setup saved.");
   uploadPending();
 }
-
 async function unlock(){
   if(!settings)return;
   const h=await sha($("pinIn").value);
   if(h===settings.pinHash){showApp();}
   else{$("lockMsg").textContent="Wrong PIN. Try again.";$("pinIn").value="";}
 }
-
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden){hiddenAt=Date.now();return;}
   if(settings&&hiddenAt&&Date.now()-hiddenAt>120000&&!locked)lockNow();
   hiddenAt=0;
   uploadPending();
 });
-
 /* ---------- price list and form ---------- */
 function fillPart(){
   const c=$("fCode").value.trim().toUpperCase();
@@ -273,7 +269,6 @@ function fillPart(){
   $("fPrice").value=it?it[2]:"";
   $("fAmount").value=it?Number(it[2])*(parseInt($("fQty").value,10)||1):"";
 }
-
 function renderPrices(){
   const q=$("pSearch").value.trim().toUpperCase();
   const items=priceItems().filter(it=>!q||String(it[0]).toUpperCase().includes(q)||String(it[1]).toUpperCase().includes(q));
@@ -281,7 +276,6 @@ function renderPrices(){
   $("pBody").innerHTML=items.slice(0,150).map(it=>`<tr><td>${esc(it[0])}</td><td>${esc(it[1])}</td><td>${money(it[2])}</td></tr>`).join("")
     +(items.length>150?`<tr><td colspan="3" class="small">Showing 150 of ${items.length}. Type more to narrow.</td></tr>`:"");
 }
-
 function headerNow(){
   return {
     date:$("fDate").value,
@@ -294,7 +288,6 @@ function headerNow(){
     vin:$("fVin").value.trim().toUpperCase()
   };
 }
-
 function headerError(h){
   if(!h.date||h.date<"2025-01-01"||h.date>"2035-12-31")return "Enter a Transaction Date from 2025 to 2035.";
   if(!h.station)return "Repair Station is not set. Redo setup.";
@@ -304,19 +297,16 @@ function headerError(h){
   if(!/^\d+$/.test(h.mileage))return "Mileage must be a whole number, 0 or more.";
   return "";
 }
-
 function txError(h){
   if(!h.txid)return "Enter the Transaction ID from the receipt or invoice.";
   if(!/^[A-Z0-9][A-Z0-9 \-\/]*$/.test(h.txid))return "Transaction ID can use only letters, numbers, spaces, - and /.";
   return "";
 }
-
 function txWarning(txid,date,plate){
   if(!txid)return "";
-  const hit=jobs.find(j=>j.h&&j.h.txid===txid&&(j.h.date!==date||j.h.plate!==plate));
+  const hit=jobs.find(j=>j.jobId!==editId&&!j.cancelled&&j.h&&j.h.txid===txid&&(j.h.date!==date||j.h.plate!==plate));
   return hit?`Transaction ID ${txid} was already used on ${hit.h.date}, plate ${hit.h.plate} (saved on this phone). Check it is not a duplicate.`:"";
 }
-
 function addPart(){
   $("addMsg").textContent="";
   const h=headerNow();
@@ -328,7 +318,8 @@ function addPart(){
   if(!it){$("addMsg").textContent=c+" is not in the price list. Check the code.";return;}
   const q=parseInt($("fQty").value,10);
   if(!(q>=1&&q<=9)){$("addMsg").textContent="Quantity must be 1 to 9.";return;}
-  lines.push({code:it[0],name:it[1],price:Number(it[2]),qty:q,amount:Number(it[2])*q});
+  lines.push({lid:carryLid||null,code:it[0],name:it[1],price:Number(it[2]),qty:q,amount:Number(it[2])*q});
+  carryLid=null;
   $("fCode").value="";
   $("fQty").value="1";
   fillPart();
@@ -336,15 +327,14 @@ function addPart(){
   draftSave();
   toast("Part added.");
 }
-
 function renderLines(){
   $("lineBody").innerHTML=lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${l.qty}</td><td>${money(l.amount)}</td><td><button class="tiny" onclick="editLine(${i})">Edit</button> <button class="tiny danger" onclick="delLine(${i})">X</button></td></tr>`).join("");
   $("lineCount").textContent=lines.length;
   $("lineTotal").textContent=money(total(lines));
 }
-
 function editLine(i){
   const l=lines[i];
+  carryLid=l.lid||null;
   lines.splice(i,1);
   $("fCode").value=l.code;
   $("fQty").value=String(l.qty);
@@ -353,19 +343,16 @@ function editLine(i){
   draftSave();
   toast("Part moved back to the entry fields. Change it, then press ADD PART.");
 }
-
 function delLine(i){
   if(!confirm("Remove this part from the job?"))return;
   lines.splice(i,1);
   renderLines();
   draftSave();
 }
-
 function partsTable(ls){
   if(!ls.length)return "";
   return `<table><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Amount (UGX)</th></tr></thead><tbody>${ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${l.qty}</td><td>${money(l.amount)}</td></tr>`).join("")}</tbody></table>`;
 }
-
 function renderSummary(){
   const h=headerNow();
   const missing=[];
@@ -381,18 +368,26 @@ function renderSummary(){
   $("sumTotal").textContent=money(total(lines));
   const st=$("sumStatus");
   if(missing.length){st.className="msg warn";st.textContent="Still needed: "+missing.join(" ");}
-  else{st.className="msg ok";st.textContent="Ready to submit. Check the details above, then press SUBMIT.";}
+  else{st.className="msg ok";st.textContent=editId?"Ready. Check the details above, then press SAVE CHANGES.":"Ready to submit. Check the details above, then press SUBMIT.";}
 }
-
+/* While a job is being edited, the form is saved under KEY_EDIT so the
+   draft of a new job (KEY_DRAFT) is never overwritten. */
 function draftSave(){
-  const d={lines:lines};
+  const d={lines:lines,editId:editId};
   FIELDS.forEach(id=>{d[id]=$(id).value;});
-  localStorage.setItem(KEY_DRAFT,JSON.stringify(d));
+  localStorage.setItem(editId?KEY_EDIT:KEY_DRAFT,JSON.stringify(d));
   renderSummary();
 }
-
 function loadDraft(){
-  const d=JSON.parse(localStorage.getItem(KEY_DRAFT)||"null")||{};
+  let d=null;
+  const ed=JSON.parse(localStorage.getItem(KEY_EDIT)||"null");
+  if(ed&&ed.editId&&jobs.some(j=>j.jobId===ed.editId)){editId=ed.editId;d=ed;}
+  else{
+    editId=null;
+    localStorage.removeItem(KEY_EDIT);
+    d=JSON.parse(localStorage.getItem(KEY_DRAFT)||"null")||{};
+  }
+  carryLid=null;
   $("fStation").value=settings.station;
   $("fDate").value=d.fDate||todayIso();
   $("fBike").value=d.fBike||"";
@@ -406,9 +401,17 @@ function loadDraft(){
   lines=Array.isArray(d.lines)?d.lines:[];
   fillPart();
   renderLines();
+  applyEditUi();
   renderSummary();
 }
-
+function applyEditUi(){
+  const on=!!editId;
+  $("editBar").classList.toggle("hidden",!on);
+  $("editIdTxt").textContent=editId||"";
+  $("newTitle").textContent=on?"Edit Job":"New Job";
+  $("btnSubmit").textContent=on?"SAVE CHANGES":"SUBMIT";
+  $("subMsg").textContent="";
+}
 function resetAfterSubmit(){
   lines=[];
   $("fPlate").value="";
@@ -421,14 +424,12 @@ function resetAfterSubmit(){
   renderLines();
   draftSave();
 }
-
 /* ---------- job saving ---------- */
 function nextJobId(){
   settings.seq=(settings.seq||0)+1;
   saveSettings();
   return stationCode(settings.station)+"-"+pad2(settings.device)+"-J"+String(settings.seq).padStart(6,"0");
 }
-
 function submitJob(){
   $("subMsg").textContent="";
   const h=headerNow();
@@ -439,6 +440,7 @@ function submitJob(){
     return;
   }
   const w=txWarning(h.txid,h.date,h.plate);
+  if(editId){saveEdit(h,w);return;}
   const msg="SUBMIT this job?\n\n"
     +"Number Plate: "+h.plate+"\n"
     +"Mileage: "+h.mileage+" km\n"
@@ -454,45 +456,194 @@ function submitJob(){
     jobId:jobId,
     submitted:stamp(new Date()),
     status:"PENDING",
+    v:1,
+    lineSeq:lines.length,
     h:{date:h.date,station:settings.station,bike:h.bike,warranty:h.warranty,plate:h.plate,mileage:h.mileage,txid:h.txid,vin:h.vin},
-    lines:lines.map(l=>({code:l.code,name:l.name,price:l.price,qty:l.qty,amount:l.amount}))
+    lines:lines.map((l,i)=>({lid:jobId+"-L"+pad2(i+1),code:l.code,name:l.name,price:l.price,qty:l.qty,amount:l.amount}))
   });
   saveJobs();
   resetAfterSubmit();
   toast("Job "+jobId+" saved. Uploading now.");
   uploadPending();
 }
-
+/* ---------- editing a submitted job ---------- */
+function ensureLids(j){
+  let mx=j.lineSeq||0;
+  j.lines.forEach((l,i)=>{
+    if(!l.lid)l.lid=j.jobId+"-L"+pad2(i+1);
+    const m=/-L(\d+)$/.exec(l.lid);
+    if(m)mx=Math.max(mx,parseInt(m[1],10));
+  });
+  j.lineSeq=Math.max(mx,j.lines.length);
+}
+function snapshotForUndo(j){
+  if(j.status==="SENT"&&!j.backup){
+    j.backup=JSON.parse(JSON.stringify({h:j.h,lines:j.lines,lineSeq:j.lineSeq,blankId:j.blankId||null,l00gone:!!j.l00gone}));
+  }
+}
+function startEdit(id){
+  const j=jobs.find(x=>x.jobId===id);
+  if(!j||j.cancelled)return;
+  if(editId&&editId!==id){toast("Finish or cancel the job you are editing first.");show("s-new");return;}
+  if(editId===id){show("s-new");return;}
+  ensureLids(j);
+  saveJobs();
+  editId=id;
+  carryLid=null;
+  const h=j.h;
+  $("fStation").value=settings.station;
+  $("fDate").value=h.date||todayIso();
+  $("fBike").value=h.bike||"";
+  $("fWarranty").value=h.warranty||"";
+  $("fPlate").value=h.plate||"";
+  $("fMileage").value=h.mileage||"";
+  $("fTxid").value=h.txid||"";
+  $("fVin").value=h.vin||"";
+  $("fCode").value="";
+  $("fQty").value="1";
+  lines=j.lines.map(l=>Object.assign({},l));
+  fillPart();
+  renderLines();
+  applyEditUi();
+  draftSave();
+  show("s-new");
+  window.scrollTo(0,0);
+}
+function endEdit(){
+  editId=null;
+  carryLid=null;
+  localStorage.removeItem(KEY_EDIT);
+  loadDraft();
+}
+function cancelEdit(){
+  if(!editId)return;
+  if(!confirm("Discard your changes to job "+editId+"?"))return;
+  endEdit();
+  show("s-out");
+}
+function saveEdit(h,w){
+  const j=jobs.find(x=>x.jobId===editId);
+  if(!j){toast("That job is no longer on this phone.");endEdit();show("s-out");return;}
+  const removed=j.lines.filter(o=>!lines.some(l=>l.lid&&l.lid===o.lid));
+  const msg="SAVE CHANGES to job "+j.jobId+"?\n\n"
+    +"Number Plate: "+h.plate+"\n"
+    +"Mileage: "+h.mileage+" km\n"
+    +"Transaction ID: "+h.txid+"\n"
+    +"VIN: "+(h.vin||"(not entered)")+"\n"
+    +(lines.length?"Parts: "+lines.length+" line(s)\n":"No parts (repair only)\n")
+    +"Total: UGX "+money(total(lines))+"\n"
+    +(removed.length?"\nParts removed: "+removed.length+". They will also be removed at the office.\n":"")
+    +(w?"\nWARNING: "+w+"\n":"")
+    +"\nOK = save and upload now.\nCancel = go back and check.";
+  if(!confirm(msg))return;
+  snapshotForUndo(j);
+  const hadBlank=!j.lines.length;
+  ensureLids(j);
+  const nl=lines.map(l=>({
+    lid:l.lid||(j.jobId+"-L"+pad2(++j.lineSeq)),
+    code:l.code,name:l.name,price:l.price,qty:l.qty,amount:l.amount
+  }));
+  j.h={date:h.date,station:j.h.station,bike:h.bike,warranty:h.warranty,plate:h.plate,mileage:h.mileage,txid:h.txid,vin:h.vin};
+  j.lines=nl;
+  if(hadBlank&&nl.length){j.l00gone=true;j.blankId=null;}
+  if(!nl.length&&!hadBlank)j.blankId=null;
+  j.edited=true;
+  j.cancelled=false;
+  j.status="PENDING";
+  j.error="";
+  j.v=(j.v||0)+1;
+  j.editedAt=stamp(new Date());
+  saveJobs();
+  endEdit();
+  show("s-out");
+  toast("Changes to "+j.jobId+" saved. Uploading now.");
+  uploadPending();
+}
 /* ---------- rows and upload ---------- */
 function jobRows(j){
-  const h=j.h, dev=settings.device;
+  const h=j.h, dev=(j.device!=null?j.device:settings.device);
   const base=lineId=>[j.jobId,lineId,dev,j.submitted,h.station,h.date,h.bike,h.warranty,h.plate,h.mileage,h.txid||"",h.vin||""];
-  if(!j.lines.length)return [base(j.jobId+"-L00").concat(["","","","",""])];
-  return j.lines.map((l,i)=>base(j.jobId+"-L"+pad2(i+1)).concat([l.code,l.name,l.price,l.qty,l.amount]));
+  if(!j.lines.length){
+    if(!j.blankId){
+      j.blankId=j.l00gone?(j.jobId+"-L"+pad2(j.lineSeq=(j.lineSeq||0)+1)):(j.jobId+"-L00");
+    }
+    return [base(j.blankId).concat(["","","","",""])];
+  }
+  return j.lines.map((l,i)=>base(l.lid||(j.jobId+"-L"+pad2(i+1))).concat([l.code,l.name,l.price,l.qty,l.amount]));
 }
-
-async function postToCollector(rows){
+async function postJson(obj){
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),30000);
   try{
     const res=await fetch(COLLECTOR_URL,{
       method:"POST",
       headers:{"Content-Type":"text/plain;charset=utf-8"},
-      body:JSON.stringify({key:SECRET_KEY,header:HEAD,rows:rows}),
+      body:JSON.stringify(obj),
       signal:ctrl.signal
     });
     const data=await res.json();
-    if(!data.ok)throw new Error(data.error||"the office server refused the upload");
+    if(!data.ok){
+      const er=new Error(data.error||"the office server refused the request");
+      er.refused=true;
+      throw er;
+    }
     return data;
   } finally{
     clearTimeout(timer);
   }
 }
-
+function postToCollector(rows){
+  return postJson({key:SECRET_KEY,header:HEAD,rows:rows});
+}
+function needsUpsert(j){return !!(j.edited||j.cancelled);}
+/* Sends one edited or deleted job. A refusal that will not fix itself
+   (outside edit window, different station...) marks the job REFUSED so it
+   stops retrying. Busy or key problems are treated like a bad connection. */
+async function sendUpsert(j){
+  const v=j.v||0;
+  let data;
+  try{
+    data=await postJson({
+      key:SECRET_KEY,
+      action:"upsert",
+      jobId:j.jobId,
+      station:j.h.station,
+      header:HEAD,
+      rows:jobRows(j),
+      cancelled:!!j.cancelled
+    });
+  }catch(e){
+    if(e.refused&&!/busy|try again|lock|wrong key/i.test(e.message)){
+      if((j.v||0)===v){j.status="REFUSED";j.error=e.message;saveJobs();renderOutbox();}
+      return;
+    }
+    throw e;
+  }
+  if((j.v||0)!==v)return;
+  const rej=cnt(data.rejected);
+  if(rej>0){
+    const detail=Array.isArray(data.rejected)?": "+data.rejected.slice(0,2).map(x=>typeof x==="string"?x:JSON.stringify(x)).join("; "):"";
+    j.status="REFUSED";
+    j.error="The office rejected "+rej+" line(s)"+detail;
+    saveJobs();renderOutbox();
+    return;
+  }
+  if(j.cancelled){
+    jobs=jobs.filter(x=>x.jobId!==j.jobId);
+  }else{
+    j.status="SENT";
+    j.sentOnce=true;
+    j.backup=null;
+    j.error="";
+  }
+  saveJobs();
+  renderOutbox();
+}
 /* Uploads every PENDING job. A job becomes SENT only when the collector
-   names it in its reply. Jobs not confirmed stay PENDING and are retried
-   on the next run (every minute, when the phone comes online, when the
-   app is opened, and right after each SUBMIT). */
+   confirms it. Jobs not confirmed stay PENDING and are retried on the next
+   run (every minute, when the phone comes online, when the app is opened,
+   and right after each SUBMIT or SAVE CHANGES). Edited and deleted jobs go
+   one at a time as "upsert"; new jobs go in batches as before. */
 async function uploadPending(){
   if(!settings)return;
   if(!COLLECTOR_READY){setUpStatus("Automatic upload is not set up yet. Contact the office.");return;}
@@ -505,19 +656,27 @@ async function uploadPending(){
   let failed="";
   try{
     for(;;){
-      const batch=jobs.filter(j=>j.status==="PENDING"&&!tried.has(j.jobId)).slice(0,20);
-      if(!batch.length)break;
-      const rows=[];
-      batch.forEach(j=>jobRows(j).forEach(r=>rows.push(r)));
-      const data=await postToCollector(rows);
-      const ok=new Set(data.jobs||[]);
-      batch.forEach(j=>{
-        tried.add(j.jobId);
-        if(ok.has(j.jobId))j.status="SENT";
-      });
-      saveJobs();
-      renderOutbox();
-      await new Promise(r=>setTimeout(r,1000));
+      const next=jobs.filter(j=>j.status==="PENDING"&&!tried.has(j.jobId));
+      if(!next.length)break;
+      const up=next.find(needsUpsert);
+      if(up){
+        tried.add(up.jobId);
+        await sendUpsert(up);
+      }else{
+        const batch=next.slice(0,20);
+        const vs={};
+        const rows=[];
+        batch.forEach(j=>{vs[j.jobId]=j.v||0;jobRows(j).forEach(r=>rows.push(r));});
+        const data=await postToCollector(rows);
+        const ok=new Set(data.jobs||[]);
+        batch.forEach(j=>{
+          tried.add(j.jobId);
+          if(ok.has(j.jobId)&&(j.v||0)===vs[j.jobId]){j.status="SENT";j.sentOnce=true;}
+        });
+        saveJobs();
+        renderOutbox();
+      }
+      await sleep(1000);
     }
   } catch(e){
     failed=e.name==="AbortError"?"timed out":(e.message||"no connection");
@@ -529,52 +688,189 @@ async function uploadPending(){
   else setUpStatus("All jobs are uploaded. Checked "+t+".");
   renderOutbox();
 }
-
+function retryJob(id){
+  const j=jobs.find(x=>x.jobId===id);
+  if(!j)return;
+  j.status="PENDING";
+  j.error="";
+  saveJobs();
+  renderOutbox();
+  uploadPending();
+}
+function undoChange(id){
+  const j=jobs.find(x=>x.jobId===id);
+  if(!j||!j.backup)return;
+  if(!confirm("Undo your change and go back to the version the office has?"))return;
+  const b=j.backup;
+  j.h=b.h;j.lines=b.lines;j.lineSeq=b.lineSeq;j.blankId=b.blankId;j.l00gone=b.l00gone;
+  j.cancelled=false;j.status="SENT";j.error="";j.backup=null;j.v=(j.v||0)+1;
+  if(editId===id)endEdit();
+  saveJobs();
+  renderOutbox();
+}
+/* ---------- recent jobs from the office ---------- */
+function officeToJob(x,hd){
+  const hh=(hd&&hd.length)?hd:HEAD;
+  const ix={};
+  hh.forEach((n,i)=>{ix[n]=i;});
+  const rows=x.rows||[];
+  const g=(r,n)=>{
+    const v=Array.isArray(r)?(ix[n]==null?"":r[ix[n]]):r[n];
+    return v==null?"":String(v);
+  };
+  const isDel=r=>/^DELETED$/i.test(g(r,"Line State"));
+  const act=rows.filter(r=>!isDel(r));
+  if(!act.length)return null;
+  let seq=0;
+  rows.forEach(r=>{const m=/-L(\d+)$/.exec(g(r,"Line ID"));if(m)seq=Math.max(seq,parseInt(m[1],10));});
+  const r0=act[0];
+  const ls=[];
+  act.forEach(r=>{
+    if(g(r,"Product Code")){
+      ls.push({lid:g(r,"Line ID"),code:g(r,"Product Code"),name:g(r,"Spare Part Name"),price:Number(g(r,"Unit Price (UGX)"))||0,qty:Number(g(r,"Quantity"))||1,amount:Number(g(r,"Amount (UGX)"))||0});
+    }
+  });
+  const blank=act.find(r=>!g(r,"Product Code"));
+  return {
+    jobId:x.jobId||g(r0,"Job ID"),
+    submitted:x.submittedOn||g(r0,"Submitted On"),
+    device:parseInt(g(r0,"Device ID"),10)||null,
+    status:"SENT",
+    sentOnce:true,
+    v:0,
+    lineSeq:Math.max(seq,ls.length),
+    blankId:(!ls.length&&blank)?g(blank,"Line ID"):null,
+    edits:x.edits||0,
+    h:{
+      date:g(r0,"Transaction Date").slice(0,10),
+      station:g(r0,"Repair Station")||x.station||settings.station,
+      bike:g(r0,"Bike Model"),
+      warranty:g(r0,"Warranty"),
+      plate:g(r0,"Number Plate"),
+      mileage:g(r0,"Mileage (km)"),
+      txid:g(r0,"Transaction ID"),
+      vin:g(r0,"VIN")
+    },
+    lines:ls
+  };
+}
+async function loadOffice(){
+  const m=$("offMsg");
+  if(!navigator.onLine){m.className="msg";m.textContent="No signal. Try again when the phone is online.";return;}
+  m.className="msg warn";
+  m.textContent="Loading...";
+  try{
+    const data=await postJson({key:SECRET_KEY,action:"myjobs",station:settings.station,days:30});
+    officeJobs=(data.jobs||[]).map(x=>officeToJob(x,data.header)).filter(Boolean);
+    renderOffice();
+    m.className="msg ok";
+    m.textContent=officeJobs.length+" job(s) from the last 30 days.";
+  }catch(e){
+    m.className="msg";
+    m.textContent="Could not load: "+(e.name==="AbortError"?"timed out":(e.message||"no connection"));
+  }
+}
+function renderOffice(){
+  $("offList").innerHTML=officeJobs.map((o,i)=>`<div class="card job"><b>${esc(o.jobId)}</b>
+    <p class="small">${esc(o.h.date)} | ${esc(o.h.plate)} | ${o.lines.length} part(s) | UGX ${money(total(o.lines))}${o.edits?" | edited "+esc(o.edits)+"x":""}</p>
+    <button class="tiny" onclick="editOffice(${i})">Edit</button></div>`).join("");
+}
+function editOffice(i){
+  const o=officeJobs[i];
+  if(!o)return;
+  const local=jobs.find(x=>x.jobId===o.jobId);
+  if(local){
+    if(local.status!=="SENT"||local.cancelled){
+      toast("This job has changes waiting on this phone. Opening that copy.");
+      startEdit(local.jobId);
+      return;
+    }
+    jobs[jobs.indexOf(local)]=o;
+  }else{
+    jobs.push(o);
+  }
+  saveJobs();
+  startEdit(o.jobId);
+}
 /* ---------- outbox and settings ---------- */
+function tagFor(j){
+  if(j.status==="SENT")return ["sent","CONFIRMED"];
+  if(j.status==="REFUSED")return ["bad","REFUSED"];
+  return ["pend",j.cancelled?"DELETE WAITING":(j.edited?"EDIT WAITING":"WAITING")];
+}
 function jobBox(j){
   const h=j.h;
+  const id=esc(j.jobId);
   const txTxt=h.txid?esc(h.txid):"<i>not recorded (job made in older app)</i>";
   const vinTxt=h.vin?esc(h.vin):"<i>not entered</i>";
   const parts=j.lines.length?partsTable(j.lines):"<p>Repair-only visit (no parts).</p>";
-  const del=j.status==="PENDING"?`<button class="tiny danger" onclick="deleteJob('${esc(j.jobId)}')">Delete (not uploaded)</button>`:"";
+  const inStore=j.status!=="PENDING"||j.edited||j.sentOnce;
+  let btns="";
+  if(!j.cancelled){
+    btns+=`<button class="tiny" onclick="startEdit('${id}')">Edit</button>`;
+    btns+=inStore
+      ?`<button class="tiny danger" onclick="deleteJob('${id}')">Delete job</button>`
+      :`<button class="tiny danger" onclick="deleteJob('${id}')">Delete (not uploaded)</button>`;
+  }
+  if(j.status==="REFUSED"){
+    btns+=`<button class="tiny" onclick="retryJob('${id}')">Retry</button>`;
+    if(j.backup)btns+=`<button class="tiny secondary" onclick="undoChange('${id}')">Undo my change</button>`;
+  }
+  const tg=tagFor(j);
   return `<div class="card job">
-    <b>${esc(j.jobId)}</b> <span class="tag ${j.status==="SENT"?"sent":"pend"}">${j.status==="SENT"?"CONFIRMED":"WAITING"}</span>
+    <b>${id}</b> <span class="tag ${tg[0]}">${tg[1]}</span>
+    ${j.status==="REFUSED"?`<p class="msg">Office says: ${esc(j.error)}</p>`:""}
     <p>Transaction Date: ${esc(h.date)} | ${esc(h.station)} | ${esc(h.bike)} | Warranty ${esc(h.warranty)}</p>
     <p>Number Plate: <b>${esc(h.plate)}</b> | Mileage: ${esc(h.mileage)} km</p>
     <p>Transaction ID: ${txTxt} | VIN: ${vinTxt}</p>
     ${parts}
     <p>Total: UGX ${money(total(j.lines))}</p>
-    ${del}
+    ${j.editedAt?`<p class="small">Last edited on this phone: ${esc(j.editedAt)}</p>`:""}
+    ${btns}
   </div>`;
 }
-
 function renderOutbox(){
   $("pendCount").textContent=countPending();
   $("sentCount").textContent=jobs.filter(j=>j.status==="SENT").length;
+  const ref=jobs.filter(j=>j.status==="REFUSED").length;
+  $("refCount").textContent=ref?ref+" job(s) were refused by the office. See the red tags below.":"";
   $("upStatus").textContent=lastUpNote;
   const list=jobs.slice().reverse();
   $("outList").innerHTML=list.length?list.map(jobBox).join(""):'<p class="small">No jobs on this phone yet.</p>';
 }
-
 function deleteJob(id){
   const j=jobs.find(x=>x.jobId===id);
-  if(!j||j.status!=="PENDING")return;
-  if(!confirm("Delete job "+id+" from this phone? It has not been received by the office, so it will be lost."))return;
-  jobs=jobs.filter(x=>x.jobId!==id);
+  if(!j||j.cancelled)return;
+  const inStore=j.status!=="PENDING"||j.edited||j.sentOnce;
+  if(!inStore){
+    if(!confirm("Delete job "+id+" from this phone? It has not been received by the office, so it will be lost."))return;
+    if(editId===id)endEdit();
+    jobs=jobs.filter(x=>x.jobId!==id);
+    saveJobs();
+    renderOutbox();
+    return;
+  }
+  if(!confirm("Delete job "+id+"?\n\nIt will also be removed at the office (INBOX and Excel records). This cannot be undone."))return;
+  if(editId===id)endEdit();
+  snapshotForUndo(j);
+  j.cancelled=true;
+  j.edited=true;
+  j.status="PENDING";
+  j.error="";
+  j.v=(j.v||0)+1;
   saveJobs();
   renderOutbox();
+  toast("Deleting "+id+" at the office...");
+  uploadPending();
 }
-
 function renderSettings(){
   $("setInfo").innerHTML="Station: <b>"+esc(settings.station)+"</b><br>Device: <b>"+pad2(settings.device)+"</b><br>Waiting to upload: <b>"+countPending()+"</b>";
 }
-
 /* ---------- start-up ---------- */
 function prepareApp(){
   $("hdr").textContent="Station "+settings.station+" | Device "+pad2(settings.device);
   loadDraft();
 }
-
 /* One-time: every job previously marked SENT goes back to PENDING so it
    uploads again. The collector skips lines it already holds, so nothing
    is duplicated. */
@@ -584,7 +880,6 @@ function migrateSync(){
   saveJobs();
   localStorage.setItem(KEY_SYNC,"done");
 }
-
 function boot(){
   buildSelects();
   loadPrices();
@@ -596,7 +891,6 @@ function boot(){
   showLock();
   uploadPending();
 }
-
 $("pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")unlock();});
 FIELDS.forEach(id=>{
   const el=$(id);
@@ -605,9 +899,7 @@ FIELDS.forEach(id=>{
 });
 window.addEventListener("online",uploadPending);
 setInterval(uploadPending,RETRY_EVERY);
-
 boot();
-
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
