@@ -35,7 +35,7 @@ th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:to
 .small{font-size:13px;color:#555}
 .hidden{display:none!important}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ccc;z-index:5}
-nav button{flex:1;margin:0;border-radius:0;background:#fff;color:#1f4e79;font-size:13px;padding:12px 4px}
+nav button{flex:1;margin:0;border-radius:0;background:#fff;color:#1f4e79;font-size:12px;padding:12px 2px}
 nav button.on{background:#1f4e79;color:#fff}
 #toast{position:fixed;left:10px;right:10px;bottom:70px;background:#222;color:#fff;padding:12px;border-radius:8px;display:none;text-align:center;z-index:9}
 #toast.show{display:block}
@@ -45,6 +45,20 @@ nav button.on{background:#1f4e79;color:#fff}
 .tag.bad{background:#b71c1c}
 .job{border-left:4px solid #1f4e79}
 .editbar{background:#fff8e1;border-left:4px solid #e65100}
+.xwrap{overflow-x:auto;background:#fff}
+#shHead{background:#fff;padding:8px;border:1px solid #b8b8b8;border-bottom:0;font-size:13px;line-height:1.5}
+#sheet{font-size:11px;margin:0}
+#sheet th,#sheet td{border:1px solid #b8b8b8;padding:3px 4px;vertical-align:top}
+#sheet th{background:#1f4e79;color:#fff;font-weight:600}
+#sheet td.r,#sheet th.r{text-align:right}
+#sheet tr.wait td{background:#fff3e0}
+#sheet tr.tot td{background:#e9ecef;font-weight:700}
+#sheet .x{display:none}
+#sheet.wide .x{display:table-cell}
+#shotExit{display:none;position:fixed;right:8px;bottom:8px;opacity:.6;z-index:10}
+body.shot header,body.shot nav,body.shot .noshot{display:none!important}
+body.shot #shotExit{display:block}
+body.shot main{padding:4px}
 </style>
 </head>
 <body>
@@ -110,6 +124,8 @@ nav button.on{background:#1f4e79;color:#fff}
         <select id="fQty"></select>
         <label>Spare Part Name</label>
         <input id="fName" readonly>
+        <label>YS Code</label>
+        <input id="fYs" readonly>
         <label>Unit Price (UGX)</label>
         <input id="fPrice" readonly>
         <label>Amount (UGX)</label>
@@ -150,12 +166,36 @@ nav button.on{background:#1f4e79;color:#fff}
       <h3>On this phone</h3>
       <div id="outList"></div>
     </section>
+    <section id="s-sheet" class="view hidden">
+      <h2 class="noshot">Daily Entry Sheet</h2>
+      <div class="card noshot">
+        <label>Date (Transaction Date)</label>
+        <input id="shDate" type="date" onchange="renderSheet()">
+        <button class="secondary" onclick="shiftDay(-1)">&laquo; PREVIOUS DAY</button>
+        <button class="secondary" onclick="shiftDay(1)">NEXT DAY &raquo;</button>
+        <button class="secondary" onclick="shToday()">TODAY</button>
+        <p class="small">This sheet cannot be edited. It shows the jobs entered on this phone. Press the button below to add the other phones at this station.</p>
+        <button onclick="loadOffice('shMsg')">ADD OTHER PHONES AT THIS STATION</button>
+        <p id="shMsg" class="msg"></p>
+        <button onclick="toggleWide()">WIDE / NARROW VIEW</button>
+        <button onclick="shotOn()">SCREENSHOT VIEW</button>
+        <button onclick="shareSheet()">SHARE AS TEXT</button>
+        <p class="small">SCREENSHOT VIEW hides the menus. Take the screenshot with your phone's buttons, then press EXIT at the bottom right.</p>
+      </div>
+      <div id="shHead"></div>
+      <div class="xwrap">
+        <table id="sheet">
+          <thead><tr><th>#</th><th>Job</th><th>Plate</th><th class="x">Bike</th><th class="x">Warr.</th><th class="x r">Km</th><th>Txn ID</th><th class="x">VIN</th><th>Code</th><th>YS Code</th><th>Part</th><th class="x r">Unit</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead>
+          <tbody id="shBody"></tbody>
+        </table>
+      </div>
+    </section>
     <section id="s-prices" class="view hidden">
       <h2>Price list (view only)</h2>
       <p id="pInfo" class="small"></p>
-      <input id="pSearch" placeholder="Search code or name" oninput="renderPrices()">
+      <input id="pSearch" placeholder="Search code, YS code or name" oninput="renderPrices()">
       <table>
-        <thead><tr><th>Code</th><th>Item</th><th>Unit price (UGX)</th></tr></thead>
+        <thead><tr><th>Code</th><th>YS Code</th><th>Item</th><th>Unit price (UGX)</th></tr></thead>
         <tbody id="pBody"></tbody>
       </table>
     </section>
@@ -170,9 +210,11 @@ nav button.on{background:#1f4e79;color:#fff}
     <nav>
       <button data-s="s-new" onclick="show('s-new')">New Job</button>
       <button data-s="s-out" onclick="show('s-out')">Outbox</button>
+      <button data-s="s-sheet" onclick="show('s-sheet')">Daily Sheet</button>
       <button data-s="s-prices" onclick="show('s-prices')">Prices</button>
       <button data-s="s-set" onclick="show('s-set')">Settings</button>
     </nav>
+    <button id="shotExit" onclick="shotOff()">EXIT</button>
   </div>
 </main>
 <div id="toast"></div>
@@ -204,6 +246,8 @@ function total(ls){return ls.reduce((s,l)=>s+Number(l.amount||0),0);}
 function countPending(){return jobs.filter(j=>j.status==="PENDING").length;}
 function stationCode(name){const s=STATIONS.find(x=>x[1]===name);return s?s[0]:"XXX";}
 function priceItems(){return (window.PRICE_LIST&&window.PRICE_LIST.items)||[];}
+function ysOf(code){const m=window.YS_CODES||{};return m[String(code==null?"":code).trim().toUpperCase()]||"";}
+function ysTag(code){const y=ysOf(code);return y?'<br><span class="small">YS '+esc(y)+'</span>':'';}
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),4000);}
 function setUpStatus(t){lastUpNote=t;if($("upStatus"))$("upStatus").textContent=t;if($("setUp"))$("setUp").textContent=t;}
 async function sha(t){const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("");}
@@ -213,13 +257,14 @@ function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function cnt(x){return Array.isArray(x)?x.length:(Number(x)||0);}
 /* ---------- screens ---------- */
 function showSetup(){$("lock").classList.add("hidden");$("app").classList.add("hidden");$("setup").classList.remove("hidden");}
-function showLock(){$("app").classList.add("hidden");$("setup").classList.add("hidden");$("lock").classList.remove("hidden");$("pinIn").value="";$("lockMsg").textContent="";locked=true;}
+function showLock(){document.body.classList.remove("shot");$("app").classList.add("hidden");$("setup").classList.add("hidden");$("lock").classList.remove("hidden");$("pinIn").value="";$("lockMsg").textContent="";locked=true;}
 function showApp(){$("lock").classList.add("hidden");$("setup").classList.add("hidden");$("app").classList.remove("hidden");locked=false;show("s-new");}
 function show(id){
   document.querySelectorAll("#app .view").forEach(s=>s.classList.toggle("hidden",s.id!==id));
   document.querySelectorAll("#app nav button").forEach(b=>b.classList.toggle("on",b.dataset.s===id));
   if(id==="s-new")renderSummary();
   if(id==="s-out")renderOutbox();
+  if(id==="s-sheet")renderSheet();
   if(id==="s-prices")renderPrices();
   if(id==="s-set")renderSettings();
 }
@@ -230,7 +275,7 @@ function buildSelects(){
   $("fBike").innerHTML='<option value="">-- choose --</option>'+BIKES.map(b=>`<option>${b}</option>`).join("");
   $("fWarranty").innerHTML='<option value="">-- choose --</option>'+WARRANTY.map(w=>`<option>${w}</option>`).join("");
   $("fQty").innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<option>${n}</option>`).join("");
-  $("codeList").innerHTML=priceItems().map(it=>`<option value="${esc(it[0])}">${esc(it[1])}</option>`).join("");
+  $("codeList").innerHTML=priceItems().map(it=>`<option value="${esc(it[0])}">${esc(it[1])}${ysOf(it[0])?" | "+esc(ysOf(it[0])):""}</option>`).join("");
 }
 function loadPrices(){
   priceItems().forEach(it=>{codeMap[String(it[0]).toUpperCase()]=it;});
@@ -266,15 +311,16 @@ function fillPart(){
   const c=$("fCode").value.trim().toUpperCase();
   const it=codeMap[c];
   $("fName").value=it?it[1]:(c?"NOT IN PRICE LIST":"");
+  $("fYs").value=it?(ysOf(it[0])||"No YS code assigned"):"";
   $("fPrice").value=it?it[2]:"";
   $("fAmount").value=it?Number(it[2])*(parseInt($("fQty").value,10)||1):"";
 }
 function renderPrices(){
   const q=$("pSearch").value.trim().toUpperCase();
-  const items=priceItems().filter(it=>!q||String(it[0]).toUpperCase().includes(q)||String(it[1]).toUpperCase().includes(q));
+  const items=priceItems().filter(it=>!q||String(it[0]).toUpperCase().includes(q)||String(it[1]).toUpperCase().includes(q)||ysOf(it[0]).toUpperCase().includes(q));
   $("pInfo").textContent="Version "+((window.PRICE_LIST&&window.PRICE_LIST.version)||"unknown")+" | "+priceItems().length+" items. View only.";
-  $("pBody").innerHTML=items.slice(0,150).map(it=>`<tr><td>${esc(it[0])}</td><td>${esc(it[1])}</td><td>${money(it[2])}</td></tr>`).join("")
-    +(items.length>150?`<tr><td colspan="3" class="small">Showing 150 of ${items.length}. Type more to narrow.</td></tr>`:"");
+  $("pBody").innerHTML=items.slice(0,150).map(it=>`<tr><td>${esc(it[0])}</td><td>${esc(ysOf(it[0]))}</td><td>${esc(it[1])}</td><td>${money(it[2])}</td></tr>`).join("")
+    +(items.length>150?`<tr><td colspan="4" class="small">Showing 150 of ${items.length}. Type more to narrow.</td></tr>`:"");
 }
 function headerNow(){
   return {
@@ -328,7 +374,7 @@ function addPart(){
   toast("Part added.");
 }
 function renderLines(){
-  $("lineBody").innerHTML=lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${l.qty}</td><td>${money(l.amount)}</td><td><button class="tiny" onclick="editLine(${i})">Edit</button> <button class="tiny danger" onclick="delLine(${i})">X</button></td></tr>`).join("");
+  $("lineBody").innerHTML=lines.map((l,i)=>`<tr><td>${i+1}</td><td>${esc(l.code)}</td><td>${esc(l.name)}${ysTag(l.code)}</td><td>${l.qty}</td><td>${money(l.amount)}</td><td><button class="tiny" onclick="editLine(${i})">Edit</button> <button class="tiny danger" onclick="delLine(${i})">X</button></td></tr>`).join("");
   $("lineCount").textContent=lines.length;
   $("lineTotal").textContent=money(total(lines));
 }
@@ -351,7 +397,7 @@ function delLine(i){
 }
 function partsTable(ls){
   if(!ls.length)return "";
-  return `<table><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Amount (UGX)</th></tr></thead><tbody>${ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.name)}</td><td>${l.qty}</td><td>${money(l.amount)}</td></tr>`).join("")}</tbody></table>`;
+  return `<table><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Amount (UGX)</th></tr></thead><tbody>${ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.name)}${ysTag(l.code)}</td><td>${l.qty}</td><td>${money(l.amount)}</td></tr>`).join("")}</tbody></table>`;
 }
 function renderSummary(){
   const h=headerNow();
@@ -630,6 +676,7 @@ async function sendUpsert(j){
   }
   if(j.cancelled){
     jobs=jobs.filter(x=>x.jobId!==j.jobId);
+    officeJobs=officeJobs.filter(x=>x.jobId!==j.jobId);
   }else{
     j.status="SENT";
     j.sentOnce=true;
@@ -754,8 +801,8 @@ function officeToJob(x,hd){
     lines:ls
   };
 }
-async function loadOffice(){
-  const m=$("offMsg");
+async function loadOffice(msgId){
+  const m=$(msgId||"offMsg");
   if(!navigator.onLine){m.className="msg";m.textContent="No signal. Try again when the phone is online.";return;}
   m.className="msg warn";
   m.textContent="Loading...";
@@ -763,6 +810,7 @@ async function loadOffice(){
     const data=await postJson({key:SECRET_KEY,action:"myjobs",station:settings.station,days:30});
     officeJobs=(data.jobs||[]).map(x=>officeToJob(x,data.header)).filter(Boolean);
     renderOffice();
+    renderSheet();
     m.className="msg ok";
     m.textContent=officeJobs.length+" job(s) from the last 30 days.";
   }catch(e){
@@ -791,6 +839,79 @@ function editOffice(i){
   }
   saveJobs();
   startEdit(o.jobId);
+}
+/* ---------- daily entry sheet (read-only) ---------- */
+/* Jobs for one Transaction Date. Jobs on this phone come first; jobs from
+   other phones appear after "ADD OTHER PHONES AT THIS STATION". */
+function dayJobs(date){
+  const map={};
+  officeJobs.forEach(o=>{map[o.jobId]=o;});
+  jobs.forEach(j=>{
+    if(j.cancelled){delete map[j.jobId];return;}
+    map[j.jobId]=j;
+  });
+  return Object.keys(map).map(k=>map[k]).filter(j=>j.h&&j.h.date===date)
+    .sort((a,b)=>String(a.submitted||"").localeCompare(String(b.submitted||""))||String(a.jobId).localeCompare(String(b.jobId)));
+}
+function shiftDay(n){
+  const d=new Date(($("shDate").value||todayIso())+"T12:00:00");
+  d.setDate(d.getDate()+n);
+  $("shDate").value=todayIsoOf(d);
+  renderSheet();
+}
+function shToday(){$("shDate").value=todayIso();renderSheet();}
+function toggleWide(){$("sheet").classList.toggle("wide");}
+function shotOn(){document.body.classList.add("shot");window.scrollTo(0,0);}
+function shotOff(){document.body.classList.remove("shot");}
+function renderSheet(){
+  if(!settings||!$("shDate"))return;
+  if(!$("shDate").value)$("shDate").value=todayIso();
+  const date=$("shDate").value;
+  const js=dayJobs(date);
+  const rows=[];
+  let n=0,parts=0,qty=0,amt=0,wait=0;
+  js.forEach(j=>{
+    const h=j.h, sid=String(j.jobId).split("-").pop();
+    const cls=j.status==="SENT"?"":' class="wait"';
+    if(j.status!=="SENT")wait++;
+    const ls=j.lines.length?j.lines:[null];
+    ls.forEach((l,i)=>{
+      n++;
+      if(l){parts++;qty+=Number(l.qty)||0;amt+=Number(l.amount)||0;}
+      rows.push(`<tr${cls}><td>${n}</td><td>${i===0?esc(sid):""}</td><td>${esc(h.plate)}</td><td class="x">${esc(h.bike)}</td><td class="x">${esc(h.warranty)}</td><td class="x r">${esc(h.mileage)}</td><td>${esc(h.txid)}</td><td class="x">${esc(h.vin)}</td><td>${l?esc(l.code):""}</td><td>${l?esc(ysOf(l.code)):""}</td><td>${l?esc(l.name):"<i>Repair only</i>"}</td><td class="x r">${l?money(l.price):""}</td><td class="r">${l?esc(l.qty):""}</td><td class="r">${l?money(l.amount):""}</td></tr>`);
+    });
+  });
+  const day=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long"});
+  $("shHead").innerHTML="<b>JP Station - Daily Entry Sheet</b><br>"+esc(settings.station)+" | Device "+pad2(settings.device)+" | "+esc(day)+" "+esc(date)
+    +"<br>Jobs: <b>"+js.length+"</b> | Parts: <b>"+parts+"</b> | Total: UGX <b>"+money(amt)+"</b>"
+    +(wait?'<br><span class="warn">'+wait+" job(s) not yet confirmed by the office (shaded).</span>":"")
+    +'<br><span class="small">Prepared '+esc(stamp(new Date()))+(officeJobs.length?" | includes office data":" | this phone only")+"</span>";
+  $("shBody").innerHTML=rows.length
+    ?rows.join("")+`<tr class="tot"><td></td><td></td><td></td><td class="x"></td><td class="x"></td><td class="x"></td><td></td><td class="x"></td><td></td><td></td><td>TOTAL</td><td class="x"></td><td class="r">${qty}</td><td class="r">${money(amt)}</td></tr>`
+    :'<tr><td colspan="9" class="small">No entries for this date.</td></tr>';
+}
+function shareSheet(){
+  const date=$("shDate").value||todayIso();
+  const js=dayJobs(date);
+  const L=["JP "+settings.station+" - Device "+pad2(settings.device)+" - "+date];
+  let ta=0;
+  js.forEach(j=>{
+    ta+=total(j.lines);
+    L.push("");
+    L.push(j.jobId+" | "+j.h.plate+" | Txn "+(j.h.txid||"-")+(j.status!=="SENT"?" | NOT YET CONFIRMED":""));
+    if(!j.lines.length)L.push("  Repair only");
+    j.lines.forEach(l=>{L.push("  "+l.code+(ysOf(l.code)?" ("+ysOf(l.code)+")":"")+" "+l.name+" x"+l.qty+" = "+money(l.amount));});
+  });
+  L.push("");
+  L.push("Jobs: "+js.length+" | Total: UGX "+money(ta));
+  const txt=L.join("\n");
+  if(navigator.share){
+    navigator.share({title:"JP daily entries "+date,text:txt}).catch(()=>{});
+  }else if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>toast("Copied. Paste it into WhatsApp or email."),()=>toast("Could not copy. Take a screenshot instead."));
+  }else{
+    toast("Sharing is not available on this phone. Take a screenshot instead.");
+  }
 }
 /* ---------- outbox and settings ---------- */
 function tagFor(j){
