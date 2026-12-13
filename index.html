@@ -231,7 +231,7 @@ body.shot main{padding:4px}
 <div id="toast"></div>
 <script src="prices.js"></script>
 <script>
-const APP_VERSION="6.0";
+const APP_VERSION="6.1";
 const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft", KEY_EDIT="mocoo_edit", KEY_SYNC="mocoo_sync_v3";
 const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbw8rUhRNlQjTCspZ4lSObJoiRcOpx3E7nxWQAPppu3I660dKaC9BWqWsxz4RwKmlSF2/exec";
 const SECRET_KEY="JP-collector-2026-k7Q9x";
@@ -929,19 +929,22 @@ function dayJobs(date){
   return Object.keys(map).map(k=>map[k]).filter(j=>j.h&&j.h.date===date)
     .sort((a,b)=>String(a.submitted||"").localeCompare(String(b.submitted||""))||String(a.jobId).localeCompare(String(b.jobId)));
 }
-/* One row per part: code, name, mileage, qty, unit price, amount. */
+/* Each job gives one shaded line (Transaction ID, Number Plate, Bike Model)
+   followed by one row per part: code, name, mileage, qty, unit price, amount. */
 function sheetData(date){
   const js=dayJobs(date);
   const rows=[];
   let qty=0, amt=0;
   js.forEach(j=>{
+    const h=j.h;
+    rows.push({band:true,txid:String(h.txid||"(not recorded)"),plate:String(h.plate||""),bike:String(h.bike||"")});
     const ls=j.lines.length?j.lines:[null];
-    ls.forEach((l,i)=>{
+    ls.forEach(l=>{
       rows.push({
-        first:i===0,
+        band:false,
         code:l?String(l.code):"",
         name:l?String(l.name):"Repair only (no parts)",
-        km:String(j.h.mileage==null?"":j.h.mileage),
+        km:String(h.mileage==null?"":h.mileage),
         qty:l?(Number(l.qty)||0):"",
         price:l?(Number(l.price)||0):"",
         amount:l?(Number(l.amount)||0):""
@@ -950,6 +953,9 @@ function sheetData(date){
     });
   });
   return {rows:rows,qty:qty,amt:amt,jobs:js.length,wait:js.filter(j=>j.status!=="SENT").length};
+}
+function bandText(r){
+  return "Transaction ID: "+r.txid+"   |   Number Plate: "+r.plate+"   |   Bike Model: "+r.bike;
 }
 function shiftDay(n){
   const d=new Date(($("shDate").value||todayIso())+"T12:00:00");
@@ -965,11 +971,14 @@ function renderSheet(){
   if(!$("shDate").value)$("shDate").value=todayIso();
   const date=$("shDate").value;
   const d=sheetData(date);
-  $("shHead").innerHTML='<div class="shTitle">JP Daily Entry Sheet</div>'
+  $("shHead").innerHTML='<div class="shTitle">Daily Entry Sheet</div>'
     +'<div><b>Location:</b> '+esc(settings.station)+'</div>'
     +'<div><b>Date:</b> '+esc(longDate(date))+'</div>';
+  const BAND='style="background:#dce9f5;font-weight:600;border-top:2px solid #555"';
   $("shBody").innerHTML=d.rows.length
-    ?d.rows.map((r,i)=>`<tr${r.first&&i>0?' class="jt"':''}><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="r">${esc(r.km)}</td><td class="r">${r.qty===""?"":r.qty}</td><td class="r">${r.price===""?"":money(r.price)}</td><td class="r">${r.amount===""?"":money(r.amount)}</td></tr>`).join("")
+    ?d.rows.map(r=>r.band
+      ?`<tr><td colspan="6" ${BAND}>${esc(bandText(r))}</td></tr>`
+      :`<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="r">${esc(r.km)}</td><td class="r">${r.qty===""?"":r.qty}</td><td class="r">${r.price===""?"":money(r.price)}</td><td class="r">${r.amount===""?"":money(r.amount)}</td></tr>`).join("")
       +`<tr class="tot"><td></td><td>TOTAL</td><td></td><td class="r">${d.qty}</td><td></td><td class="r">${money(d.amt)}</td></tr>`
     :'<tr><td colspan="6" class="small">No entries for this date.</td></tr>';
   $("shInfo").textContent="Jobs: "+d.jobs+(officeJobs.length?" | includes other phones at this station":" | this phone only")
@@ -1006,22 +1015,39 @@ function wrapText(ctx,text,maxW){
 }
 function drawSheetPages(date,d){
   const FN="Arial, Helvetica, sans-serif";
-  const BODY="26px "+FN, BOLD="bold 26px "+FN, HF="bold 22px "+FN;
-  const LH=32, RP=10, TOP=196, TOTH=56, MAXB=2800;
+  const BODY="26px "+FN, BOLD="bold 26px "+FN, HF="bold 22px "+FN, BANDF="bold 24px "+FN;
+  const LH=32, RP=10, TOP=196, TOTH=56, MAXB=2800, BLH=30, BP=8;
+  const gray="#b8b8b8";
   const probe=document.createElement("canvas").getContext("2d");
-  probe.font=BODY;
   const nameW=IMG_COLS[1].w-16;
-  const rows=d.rows.map(r=>{
+  const bandW=IMG_COLS.reduce((s,c)=>s+c.w,0)-20;
+  const items=d.rows.map(r=>{
+    if(r.band){
+      probe.font=BANDF;
+      const nl=wrapText(probe,bandText(r),bandW);
+      return {r:r,band:true,nl:nl,h:nl.length*BLH+BP*2};
+    }
+    probe.font=BODY;
     const nl=wrapText(probe,r.name,nameW);
-    return {r:r,nl:nl,h:nl.length*LH+RP*2};
+    return {r:r,band:false,nl:nl,h:nl.length*LH+RP*2};
   });
   probe.font=HF;
   const hdr=IMG_COLS.map(c=>wrapText(probe,c.t,c.w-12));
   const HH=Math.max.apply(null,hdr.map(x=>x.length))*28+16;
+  /* split into pages; a job's shaded line never sits alone at the bottom,
+     and a job that continues on the next page repeats its shaded line */
   const pages=[];
-  let cur=[], h=0;
-  rows.forEach(x=>{
-    if(cur.length&&h+x.h>MAXB){pages.push(cur);cur=[];h=0;}
+  let cur=[], h=0, lastBand=null;
+  items.forEach(x=>{
+    if(x.band)lastBand=x;
+    if(cur.length&&h+x.h>MAXB){
+      let carry=[];
+      if(cur[cur.length-1].band)carry=[cur.pop()];
+      else if(!x.band&&lastBand)carry=[lastBand];
+      if(cur.length)pages.push(cur);
+      cur=carry;
+      h=carry.reduce((s,c)=>s+c.h,0);
+    }
     cur.push(x);h+=x.h;
   });
   pages.push(cur);
@@ -1036,11 +1062,13 @@ function drawSheetPages(date,d){
     const cv=document.createElement("canvas");
     cv.width=IMG_W;cv.height=H;
     const ctx=cv.getContext("2d");
+    const edges=(y0,h0)=>{ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y0,1,h0);ctx.fillRect(IMG_PAD+tableW-1,y0,1,h0);};
+    const vlines=(y0,h0)=>{ctx.fillStyle=gray;xs.forEach(px=>ctx.fillRect(px,y0,1,h0));ctx.fillRect(IMG_PAD+tableW-1,y0,1,h0);};
     ctx.fillStyle="#fff";ctx.fillRect(0,0,IMG_W,H);
     ctx.fillStyle="#1f4e79";ctx.fillRect(0,0,IMG_W,72);
     ctx.fillStyle="#fff";ctx.textBaseline="alphabetic";ctx.textAlign="left";
     ctx.font="bold 36px "+FN;
-    ctx.fillText("JP Daily Entry Sheet",IMG_PAD,49);
+    ctx.fillText("Daily Entry Sheet",IMG_PAD,49);
     if(pages.length>1){
       ctx.font="24px "+FN;ctx.textAlign="right";
       ctx.fillText("Page "+(pi+1)+" of "+pages.length,IMG_W-IMG_PAD,48);
@@ -1065,26 +1093,35 @@ function drawSheetPages(date,d){
       const tx=c.a==="r"?xs[i]+c.w-8:xs[i]+8;
       hdr[i].forEach((ln,k)=>ctx.fillText(ln,tx,TOP+29+k*28));
     });
+    vlines(TOP,HH);
     let y=TOP+HH;
-    const gray="#b8b8b8";
     pg.forEach((x,idx)=>{
-      ctx.fillStyle="#fff";ctx.fillRect(IMG_PAD,y,tableW,x.h);
-      ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y+x.h-1,tableW,1);
-      if(x.r.first&&idx>0){ctx.fillStyle="#555";ctx.fillRect(IMG_PAD,y,tableW,2);}
-      ctx.fillStyle="#1c1c1c";ctx.font=BODY;
-      IMG_COLS.forEach((c,i)=>{
-        ctx.textAlign=c.a==="r"?"right":"left";
-        const tx=c.a==="r"?xs[i]+c.w-8:xs[i]+8;
-        if(c.k==="name"){
-          x.nl.forEach((ln,k)=>ctx.fillText(ln,tx,y+RP+24+k*LH));
-        }else{
-          let v=x.r[c.k];
-          if(v===""||v==null)v="";
-          else if(c.k==="price"||c.k==="amount")v=money(v);
-          else v=String(v);
-          ctx.fillText(v,tx,y+RP+24);
-        }
-      });
+      if(x.band){
+        ctx.fillStyle="#dce9f5";ctx.fillRect(IMG_PAD,y,tableW,x.h);
+        if(idx>0){ctx.fillStyle="#555";ctx.fillRect(IMG_PAD,y,tableW,2);}
+        ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y+x.h-1,tableW,1);
+        ctx.fillStyle="#1c1c1c";ctx.font=BANDF;ctx.textAlign="left";
+        x.nl.forEach((ln,k)=>ctx.fillText(ln,IMG_PAD+10,y+BP+20+k*BLH));
+        edges(y,x.h);
+      }else{
+        ctx.fillStyle="#fff";ctx.fillRect(IMG_PAD,y,tableW,x.h);
+        ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y+x.h-1,tableW,1);
+        ctx.fillStyle="#1c1c1c";ctx.font=BODY;
+        IMG_COLS.forEach((c,i)=>{
+          ctx.textAlign=c.a==="r"?"right":"left";
+          const tx=c.a==="r"?xs[i]+c.w-8:xs[i]+8;
+          if(c.k==="name"){
+            x.nl.forEach((ln,k)=>ctx.fillText(ln,tx,y+RP+24+k*LH));
+          }else{
+            let v=x.r[c.k];
+            if(v===""||v==null)v="";
+            else if(c.k==="price"||c.k==="amount")v=money(v);
+            else v=String(v);
+            ctx.fillText(v,tx,y+RP+24);
+          }
+        });
+        vlines(y,x.h);
+      }
       y+=x.h;
     });
     if(last){
@@ -1094,14 +1131,11 @@ function drawSheetPages(date,d){
       ctx.textAlign="right";
       ctx.fillText(String(d.qty),xs[3]+IMG_COLS[3].w-8,y+37);
       ctx.fillText(money(d.amt),xs[5]+IMG_COLS[5].w-8,y+37);
+      vlines(y,TOTH);
       y+=TOTH;
       ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y-1,tableW,1);
     }
-    /* grid */
-    ctx.fillStyle=gray;
-    xs.forEach(x=>ctx.fillRect(x,TOP,1,y-TOP));
-    ctx.fillRect(IMG_PAD+tableW-1,TOP,1,y-TOP);
-    ctx.fillRect(IMG_PAD,TOP,tableW,1);
+    ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,TOP,tableW,1);
     return cv;
   });
 }
