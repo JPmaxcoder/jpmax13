@@ -1,3 +1,4 @@
+html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -37,7 +38,7 @@ th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:to
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ccc;z-index:5}
 nav button{flex:1;margin:0;border-radius:0;background:#fff;color:#1f4e79;font-size:12px;padding:12px 2px}
 nav button.on{background:#1f4e79;color:#fff}
-#toast{position:fixed;left:10px;right:10px;bottom:70px;background:#222;color:#fff;padding:12px;border-radius:8px;display:none;text-align:center;z-index:9}
+#toast{position:fixed;left:10px;right:10px;bottom:70px;background:#222;color:#fff;padding:12px;border-radius:8px;display:none;text-align:center;z-index:30}
 #toast.show{display:block}
 .tag{font-size:12px;padding:2px 6px;border-radius:4px;color:#fff}
 .tag.pend{background:#e65100}
@@ -46,19 +47,21 @@ nav button.on{background:#1f4e79;color:#fff}
 .job{border-left:4px solid #1f4e79}
 .editbar{background:#fff8e1;border-left:4px solid #e65100}
 .xwrap{overflow-x:auto;background:#fff}
-#shHead{background:#fff;padding:8px;border:1px solid #b8b8b8;border-bottom:0;font-size:13px;line-height:1.5}
-#sheet{font-size:11px;margin:0}
-#sheet th,#sheet td{border:1px solid #b8b8b8;padding:3px 4px;vertical-align:top}
+#shHead{background:#fff;padding:10px 10px 8px;border:1px solid #b8b8b8;border-bottom:0;font-size:15px;line-height:1.6}
+#shHead .shTitle{font-size:17px;font-weight:700;color:#1f4e79}
+#sheet{font-size:13px;margin:0}
+#sheet th,#sheet td{border:1px solid #b8b8b8;padding:4px 5px;vertical-align:top}
 #sheet th{background:#1f4e79;color:#fff;font-weight:600}
 #sheet td.r,#sheet th.r{text-align:right}
-#sheet tr.wait td{background:#fff3e0}
+#sheet tr.jt td{border-top:2px solid #555}
 #sheet tr.tot td{background:#e9ecef;font-weight:700}
-#sheet .x{display:none}
-#sheet.wide .x{display:table-cell}
 #shotExit{display:none;position:fixed;right:8px;bottom:8px;opacity:.6;z-index:10}
 body.shot header,body.shot nav,body.shot .noshot{display:none!important}
 body.shot #shotExit{display:block}
 body.shot main{padding:4px}
+#imgView{position:fixed;left:0;right:0;top:0;bottom:0;background:#fff;z-index:20;overflow:auto;padding:10px}
+#imgView img{width:100%;height:auto;border:1px solid #ccc}
+#imgView a.dl{display:inline-block;padding:11px 14px;background:#2e7d32;color:#fff;border-radius:6px;text-decoration:none;font-size:15px}
 </style>
 </head>
 <body>
@@ -151,10 +154,13 @@ body.shot main{padding:4px}
     <section id="s-out" class="view hidden">
       <h2>Outbox</h2>
       <div class="card">
-        <p>Waiting to upload: <b id="pendCount">0</b> | Confirmed by office: <b id="sentCount">0</b></p>
+        <p>Not yet received by the office: <b id="pendCount">0</b> | Received: <b id="sentCount">0</b></p>
         <p id="refCount" class="warn"></p>
         <p id="upStatus" class="msg"></p>
-        <p class="small">Every job and every edit uploads automatically as soon as the phone has signal, and keeps retrying. A job stays here until the office confirms it. Nothing needs to be sent by hand.</p>
+        <button onclick="uploadPending()">SEND NOW</button>
+        <button class="secondary" onclick="checkOffice()">CHECK CONNECTION</button>
+        <p id="connMsg" class="msg"></p>
+        <p class="small">Every job and every edit is sent automatically as soon as the phone has signal, and is retried every 20 seconds while this app is open. If a job says SENDING, open the app where there is signal and leave it open for a minute. Nothing needs to be sent by hand.</p>
       </div>
       <div class="card">
         <h3>Jobs at the office (last 30 days)</h3>
@@ -167,25 +173,25 @@ body.shot main{padding:4px}
       <div id="outList"></div>
     </section>
     <section id="s-sheet" class="view hidden">
-      <h2 class="noshot">Daily Entry Sheet</h2>
       <div class="card noshot">
+        <h2 style="margin-top:0">Daily Entry Sheet</h2>
         <label>Date (Transaction Date)</label>
         <input id="shDate" type="date" onchange="renderSheet()">
         <button class="secondary" onclick="shiftDay(-1)">&laquo; PREVIOUS DAY</button>
         <button class="secondary" onclick="shiftDay(1)">NEXT DAY &raquo;</button>
         <button class="secondary" onclick="shToday()">TODAY</button>
-        <p class="small">This sheet cannot be edited. It shows the jobs entered on this phone. Press the button below to add the other phones at this station.</p>
-        <button onclick="loadOffice('shMsg')">ADD OTHER PHONES AT THIS STATION</button>
+        <button class="big" onclick="shareSheetImage()">SHARE AS IMAGE</button>
+        <button onclick="viewSheetImage()">VIEW / SAVE IMAGE</button>
+        <button class="secondary" onclick="shotOn()">SCREENSHOT VIEW</button>
+        <button class="secondary" onclick="loadOffice('shMsg')">ADD OTHER PHONES AT THIS STATION</button>
         <p id="shMsg" class="msg"></p>
-        <button onclick="toggleWide()">WIDE / NARROW VIEW</button>
-        <button onclick="shotOn()">SCREENSHOT VIEW</button>
-        <button onclick="shareSheet()">SHARE AS TEXT</button>
-        <p class="small">SCREENSHOT VIEW hides the menus. Take the screenshot with your phone's buttons, then press EXIT at the bottom right.</p>
+        <p id="shInfo" class="small"></p>
+        <p class="small">This sheet cannot be edited. SHARE AS IMAGE makes a picture of the sheet you see below and opens the share menu (WhatsApp, email...). SCREENSHOT VIEW hides the menus so you can take a normal screenshot, then press EXIT at the bottom right.</p>
       </div>
       <div id="shHead"></div>
       <div class="xwrap">
         <table id="sheet">
-          <thead><tr><th>#</th><th>Job</th><th>Plate</th><th class="x">Bike</th><th class="x">Warr.</th><th class="x r">Km</th><th>Txn ID</th><th class="x">VIN</th><th>Code</th><th>YS Code</th><th>Part</th><th class="x r">Unit</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead>
+          <thead><tr><th>Code</th><th>Spare Part</th><th class="r">Mileage (km)</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Amount</th></tr></thead>
           <tbody id="shBody"></tbody>
         </table>
       </div>
@@ -217,21 +223,29 @@ body.shot main{padding:4px}
     <button id="shotExit" onclick="shotOff()">EXIT</button>
   </div>
 </main>
+<div id="imgView" class="hidden">
+  <button class="secondary" onclick="closeImg()">CLOSE</button>
+  <p class="small">Press and hold the picture, then choose Save or Share. Or press SAVE IMAGE.</p>
+  <div id="ivBody"></div>
+</div>
 <div id="toast"></div>
 <script src="prices.js"></script>
 <script>
+const APP_VERSION="6.0";
 const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft", KEY_EDIT="mocoo_edit", KEY_SYNC="mocoo_sync_v3";
 const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbw8rUhRNlQjTCspZ4lSObJoiRcOpx3E7nxWQAPppu3I660dKaC9BWqWsxz4RwKmlSF2/exec";
 const SECRET_KEY="JP-collector-2026-k7Q9x";
 const COLLECTOR_READY = COLLECTOR_URL.indexOf("PASTE") < 0;
-const RETRY_EVERY=60000;
+const RETRY_EVERY=20000;
 const STATIONS=[["IGA","Iganga"],["JIN","Jinja"],["KAM","Kamwokya"],["KAW","Kawempe"],["KIS","Kisenyi"],["LUW","Luweero"],["LUZ","Luzira"],["MUK","Mukono"],["NAM","Namasuba"],["NAN","Nansana"],["NAT","Nateete"],["OKA","Old Kampala"]];
 const BIKES=["EV-S500","EV-S300"];
 const WARRANTY=["YES","NO"];
 const FIELDS=["fDate","fBike","fWarranty","fPlate","fMileage","fTxid","fVin","fCode","fQty"];
 const HEAD=["Job ID","Line ID","Device ID","Submitted On","Repair Station","Transaction Date","Bike Model","Warranty","Number Plate","Mileage (km)","Transaction ID","VIN","Product Code","Spare Part Name","Unit Price (UGX)","Quantity","Amount (UGX)"];
-let settings=null, jobs=[], lines=[], lastUpNote="", uploading=false, locked=true, hiddenAt=0;
-let editId=null, carryLid=null, officeJobs=[];
+const DAYN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+let settings=null, jobs=[], lines=[], lastUpNote="", uploading=false, upStart=0, locked=true, hiddenAt=0;
+let editId=null, carryLid=null, officeJobs=[], officeTried=false, ivUrls=[];
 const codeMap={};
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
@@ -241,6 +255,7 @@ function pad2(n){return String(n).padStart(2,"0");}
 function todayIso(){const d=new Date();return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
 function stamp(d){return todayIsoOf(d)+" "+pad2(d.getHours())+":"+pad2(d.getMinutes());}
 function todayIsoOf(d){return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
+function longDate(iso){const d=new Date(iso+"T12:00:00");return DAYN[d.getDay()]+", "+pad2(d.getDate())+" "+MONN[d.getMonth()]+" "+d.getFullYear();}
 function clock(){return new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});}
 function total(ls){return ls.reduce((s,l)=>s+Number(l.amount||0),0);}
 function countPending(){return jobs.filter(j=>j.status==="PENDING").length;}
@@ -255,16 +270,22 @@ function saveSettings(){localStorage.setItem(KEY_SET,JSON.stringify(settings));}
 function saveJobs(){localStorage.setItem(KEY_JOBS,JSON.stringify(jobs));}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function cnt(x){return Array.isArray(x)?x.length:(Number(x)||0);}
+function errText(e){
+  if(e&&e.name==="AbortError")return "timed out (weak signal)";
+  const m=(e&&e.message)||"";
+  if(/failed to fetch|networkerror|load failed|network request failed/i.test(m))return "no connection to the office server";
+  return m||"no connection";
+}
 /* ---------- screens ---------- */
 function showSetup(){$("lock").classList.add("hidden");$("app").classList.add("hidden");$("setup").classList.remove("hidden");}
-function showLock(){document.body.classList.remove("shot");$("app").classList.add("hidden");$("setup").classList.add("hidden");$("lock").classList.remove("hidden");$("pinIn").value="";$("lockMsg").textContent="";locked=true;}
+function showLock(){document.body.classList.remove("shot");closeImg();$("app").classList.add("hidden");$("setup").classList.add("hidden");$("lock").classList.remove("hidden");$("pinIn").value="";$("lockMsg").textContent="";locked=true;}
 function showApp(){$("lock").classList.add("hidden");$("setup").classList.add("hidden");$("app").classList.remove("hidden");locked=false;show("s-new");}
 function show(id){
   document.querySelectorAll("#app .view").forEach(s=>s.classList.toggle("hidden",s.id!==id));
   document.querySelectorAll("#app nav button").forEach(b=>b.classList.toggle("on",b.dataset.s===id));
   if(id==="s-new")renderSummary();
   if(id==="s-out")renderOutbox();
-  if(id==="s-sheet")renderSheet();
+  if(id==="s-sheet"){renderSheet();autoOffice();}
   if(id==="s-prices")renderPrices();
   if(id==="s-set")renderSettings();
 }
@@ -495,7 +516,7 @@ function submitJob(){
     +(lines.length?"Parts: "+lines.length+" line(s)\n":"No parts (repair only)\n")
     +"Total: UGX "+money(total(lines))+"\n"
     +(w?"\nWARNING: "+w+"\n":"")
-    +"\nOK = save and upload now.\nCancel = go back and check.";
+    +"\nOK = save and send now.\nCancel = go back and check.";
   if(!confirm(msg))return;
   const jobId=nextJobId();
   jobs.push({
@@ -509,7 +530,7 @@ function submitJob(){
   });
   saveJobs();
   resetAfterSubmit();
-  toast("Job "+jobId+" saved. Uploading now.");
+  toast("Job "+jobId+" saved. Sending now.");
   uploadPending();
 }
 /* ---------- editing a submitted job ---------- */
@@ -580,7 +601,7 @@ function saveEdit(h,w){
     +"Total: UGX "+money(total(lines))+"\n"
     +(removed.length?"\nParts removed: "+removed.length+". They will also be removed at the office.\n":"")
     +(w?"\nWARNING: "+w+"\n":"")
-    +"\nOK = save and upload now.\nCancel = go back and check.";
+    +"\nOK = save and send now.\nCancel = go back and check.";
   if(!confirm(msg))return;
   snapshotForUndo(j);
   const hadBlank=!j.lines.length;
@@ -602,10 +623,10 @@ function saveEdit(h,w){
   saveJobs();
   endEdit();
   show("s-out");
-  toast("Changes to "+j.jobId+" saved. Uploading now.");
+  toast("Changes to "+j.jobId+" saved. Sending now.");
   uploadPending();
 }
-/* ---------- rows and upload ---------- */
+/* ---------- rows and sending ---------- */
 function jobRows(j){
   const h=j.h, dev=(j.device!=null?j.device:settings.device);
   const base=lineId=>[j.jobId,lineId,dev,j.submitted,h.station,h.date,h.bike,h.warranty,h.plate,h.mileage,h.txid||"",h.vin||""];
@@ -618,8 +639,9 @@ function jobRows(j){
   return j.lines.map((l,i)=>base(l.lid||(j.jobId+"-L"+pad2(i+1))).concat([l.code,l.name,l.price,l.qty,l.amount]));
 }
 async function postJson(obj){
+  obj.app=APP_VERSION;
   const ctrl=new AbortController();
-  const timer=setTimeout(()=>ctrl.abort(),30000);
+  const timer=setTimeout(()=>ctrl.abort(),60000);
   try{
     const res=await fetch(COLLECTOR_URL,{
       method:"POST",
@@ -627,9 +649,12 @@ async function postJson(obj){
       body:JSON.stringify(obj),
       signal:ctrl.signal
     });
-    const data=await res.json();
-    if(!data.ok){
-      const er=new Error(data.error||"the office server refused the request");
+    const txt=await res.text();
+    let data;
+    try{data=JSON.parse(txt);}
+    catch(x){throw new Error("unexpected reply from the office server (HTTP "+res.status+")");}
+    if(!data||!data.ok){
+      const er=new Error((data&&data.error)||"the office server refused the request");
       er.refused=true;
       throw er;
     }
@@ -638,101 +663,130 @@ async function postJson(obj){
     clearTimeout(timer);
   }
 }
-function postToCollector(rows){
-  return postJson({key:SECRET_KEY,header:HEAD,rows:rows});
-}
 function needsUpsert(j){return !!(j.edited||j.cancelled);}
-/* Sends one edited or deleted job. A refusal that will not fix itself
-   (outside edit window, different station...) marks the job REFUSED so it
-   stops retrying. Busy or key problems are treated like a bad connection. */
-async function sendUpsert(j){
-  const v=j.v||0;
-  let data;
-  try{
-    data=await postJson({
-      key:SECRET_KEY,
-      action:"upsert",
-      jobId:j.jobId,
-      station:j.h.station,
-      header:HEAD,
-      rows:jobRows(j),
-      cancelled:!!j.cancelled
-    });
-  }catch(e){
-    if(e.refused&&!/busy|try again|lock|wrong key/i.test(e.message)){
-      if((j.v||0)===v){j.status="REFUSED";j.error=e.message;saveJobs();renderOutbox();}
-      return;
-    }
-    throw e;
-  }
-  if((j.v||0)!==v)return;
-  const rej=cnt(data.rejected);
-  if(rej>0){
-    const detail=Array.isArray(data.rejected)?": "+data.rejected.slice(0,2).map(x=>typeof x==="string"?x:JSON.stringify(x)).join("; "):"";
+/* A problem that will fix itself (busy server, bad signal, key mix-up): keep the job
+   waiting and try again. Anything else is a real refusal of that one job. */
+function isTransient(e){
+  if(!e)return true;
+  if(!e.refused)return true;
+  return /\block\b|busy|try again|wrong key|unreadable/i.test(e.message||"");
+}
+function refuse(j,msg,v){
+  if(!jobs.includes(j)||(j.v||0)!==v)return;
+  if(j.cancelled&&/job not found/i.test(msg)){
+    jobs=jobs.filter(x=>x!==j);
+    officeJobs=officeJobs.filter(x=>x.jobId!==j.jobId);
+  }else{
     j.status="REFUSED";
-    j.error="The office rejected "+rej+" line(s)"+detail;
-    saveJobs();renderOutbox();
+    j.error=msg;
+  }
+  saveJobs();
+}
+function rejectText(data){
+  const rej=cnt(data.rejected);
+  const detail=Array.isArray(data.rejected)
+    ?": "+data.rejected.slice(0,2).map(x=>typeof x==="string"?x:(x.error||JSON.stringify(x))).join("; ")
+    :"";
+  return "The office rejected "+rej+" line(s)"+detail;
+}
+/* New job: one request for this job only. */
+async function sendNew(j){
+  const v=j.v||0;
+  const rows=jobRows(j);
+  const data=await postJson({key:SECRET_KEY,header:HEAD,rows:rows});
+  if(!jobs.includes(j)||(j.v||0)!==v)return;
+  let confirmed=false;
+  if(Array.isArray(data.jobs))confirmed=data.jobs.indexOf(j.jobId)>=0;
+  else confirmed=cnt(data.rejected)===0&&(cnt(data.stored)+cnt(data.duplicates)+cnt(data.added))>=rows.length;
+  if(confirmed){
+    j.status="SENT";
+    j.sentOnce=true;
+    j.error="";
+    j.tryNote="";
+    saveJobs();
     return;
   }
+  if(cnt(data.rejected)>0){
+    const er=new Error(rejectText(data));
+    er.refused=true;
+    throw er;
+  }
+  throw new Error("the office did not confirm this job");
+}
+/* Edited or deleted job: whole job as one "upsert". */
+async function sendUpsert(j){
+  const v=j.v||0;
+  const data=await postJson({
+    key:SECRET_KEY,
+    action:"upsert",
+    jobId:j.jobId,
+    station:j.h.station,
+    header:HEAD,
+    rows:jobRows(j),
+    cancelled:!!j.cancelled
+  });
+  if(!jobs.includes(j)||(j.v||0)!==v)return;
+  if(cnt(data.rejected)>0){
+    const er=new Error(rejectText(data));
+    er.refused=true;
+    throw er;
+  }
   if(j.cancelled){
-    jobs=jobs.filter(x=>x.jobId!==j.jobId);
+    jobs=jobs.filter(x=>x!==j);
     officeJobs=officeJobs.filter(x=>x.jobId!==j.jobId);
   }else{
     j.status="SENT";
     j.sentOnce=true;
     j.backup=null;
     j.error="";
+    j.tryNote="";
   }
   saveJobs();
-  renderOutbox();
 }
-/* Uploads every PENDING job. A job becomes SENT only when the collector
-   confirms it. Jobs not confirmed stay PENDING and are retried on the next
-   run (every minute, when the phone comes online, when the app is opened,
-   and right after each SUBMIT or SAVE CHANGES). Edited and deleted jobs go
-   one at a time as "upsert"; new jobs go in batches as before. */
+/* Sends every waiting job, ONE REQUEST PER JOB, so one bad job can never block
+   the others. A weak signal or busy server stops this run and the next run
+   (every 20 seconds, when signal returns, when the app is opened) tries again. */
 async function uploadPending(){
   if(!settings)return;
-  if(!COLLECTOR_READY){setUpStatus("Automatic upload is not set up yet. Contact the office.");return;}
-  if(uploading)return;
-  if(!countPending()){setUpStatus("All jobs are uploaded. Checked "+clock()+".");renderOutbox();return;}
-  if(!navigator.onLine){setUpStatus("No signal. "+countPending()+" job(s) waiting. They upload automatically when signal returns.");renderOutbox();return;}
+  if(!COLLECTOR_READY){setUpStatus("Automatic sending is not set up yet. Contact the office.");return;}
+  if(uploading&&Date.now()-upStart<150000)return;
+  if(!countPending()){setUpStatus("All jobs received by the office \u2713 (checked "+clock()+")");renderOutbox();return;}
   uploading=true;
-  setUpStatus("Uploading "+countPending()+" job(s)...");
+  upStart=Date.now();
+  setUpStatus("Sending "+countPending()+" job(s)...");
   const tried=new Set();
-  let failed="";
+  let stop="";
   try{
     for(;;){
-      const next=jobs.filter(j=>j.status==="PENDING"&&!tried.has(j.jobId));
-      if(!next.length)break;
-      const up=next.find(needsUpsert);
-      if(up){
-        tried.add(up.jobId);
-        await sendUpsert(up);
-      }else{
-        const batch=next.slice(0,20);
-        const vs={};
-        const rows=[];
-        batch.forEach(j=>{vs[j.jobId]=j.v||0;jobRows(j).forEach(r=>rows.push(r));});
-        const data=await postToCollector(rows);
-        const ok=new Set(data.jobs||[]);
-        batch.forEach(j=>{
-          tried.add(j.jobId);
-          if(ok.has(j.jobId)&&(j.v||0)===vs[j.jobId]){j.status="SENT";j.sentOnce=true;}
-        });
-        saveJobs();
-        renderOutbox();
+      const j=jobs.find(x=>x.status==="PENDING"&&!tried.has(x.jobId));
+      if(!j)break;
+      tried.add(j.jobId);
+      const v=j.v||0;
+      try{
+        if(needsUpsert(j))await sendUpsert(j);
+        else await sendNew(j);
+      }catch(e){
+        if(e&&e.refused&&!isTransient(e)){
+          refuse(j,e.message,v);
+        }else{
+          j.tryNote=clock()+" - "+errText(e);
+          saveJobs();
+          stop=errText(e);
+          break;
+        }
       }
-      await sleep(1000);
+      upStart=Date.now();
+      renderOutbox();
+      await sleep(300);
     }
-  } catch(e){
-    failed=e.name==="AbortError"?"timed out":(e.message||"no connection");
+  }catch(e){
+    stop=errText(e);
   }
   uploading=false;
-  const pend=countPending(), t=clock();
-  if(failed)setUpStatus("Upload stopped ("+failed+"). "+pend+" job(s) waiting. Retrying automatically.");
-  else if(pend)setUpStatus("The office has not confirmed "+pend+" job(s) yet. Retrying automatically. Checked "+t+".");
-  else setUpStatus("All jobs are uploaded. Checked "+t+".");
+  const pend=countPending();
+  if(stop)setUpStatus("Not sent yet: "+stop+". "+pend+" job(s) waiting. Trying again automatically every 20 seconds while the app is open.");
+  else if(pend)setUpStatus(pend+" job(s) will be sent in a moment.");
+  else setUpStatus("All jobs received by the office \u2713 (checked "+clock()+")");
   renderOutbox();
 }
 function retryJob(id){
@@ -754,6 +808,24 @@ function undoChange(id){
   if(editId===id)endEdit();
   saveJobs();
   renderOutbox();
+}
+async function checkOffice(){
+  const el=$("connMsg");
+  el.className="msg warn";
+  el.textContent="Checking...";
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),25000);
+  try{
+    const res=await fetch(COLLECTOR_URL,{signal:ctrl.signal});
+    const d=await res.json();
+    el.className="msg ok";
+    el.textContent="Office server reached: "+(d.version||"OK")+". App "+APP_VERSION+".";
+  }catch(e){
+    el.className="msg";
+    el.textContent="Cannot reach the office server: "+errText(e);
+  }finally{
+    clearTimeout(t);
+  }
 }
 /* ---------- recent jobs from the office ---------- */
 function officeToJob(x,hd){
@@ -803,7 +875,6 @@ function officeToJob(x,hd){
 }
 async function loadOffice(msgId){
   const m=$(msgId||"offMsg");
-  if(!navigator.onLine){m.className="msg";m.textContent="No signal. Try again when the phone is online.";return;}
   m.className="msg warn";
   m.textContent="Loading...";
   try{
@@ -815,8 +886,13 @@ async function loadOffice(msgId){
     m.textContent=officeJobs.length+" job(s) from the last 30 days.";
   }catch(e){
     m.className="msg";
-    m.textContent="Could not load: "+(e.name==="AbortError"?"timed out":(e.message||"no connection"));
+    m.textContent="Could not load: "+errText(e);
   }
+}
+function autoOffice(){
+  if(officeTried||!settings)return;
+  officeTried=true;
+  loadOffice("shMsg");
 }
 function renderOffice(){
   $("offList").innerHTML=officeJobs.map((o,i)=>`<div class="card job"><b>${esc(o.jobId)}</b>
@@ -853,6 +929,28 @@ function dayJobs(date){
   return Object.keys(map).map(k=>map[k]).filter(j=>j.h&&j.h.date===date)
     .sort((a,b)=>String(a.submitted||"").localeCompare(String(b.submitted||""))||String(a.jobId).localeCompare(String(b.jobId)));
 }
+/* One row per part: code, name, mileage, qty, unit price, amount. */
+function sheetData(date){
+  const js=dayJobs(date);
+  const rows=[];
+  let qty=0, amt=0;
+  js.forEach(j=>{
+    const ls=j.lines.length?j.lines:[null];
+    ls.forEach((l,i)=>{
+      rows.push({
+        first:i===0,
+        code:l?String(l.code):"",
+        name:l?String(l.name):"Repair only (no parts)",
+        km:String(j.h.mileage==null?"":j.h.mileage),
+        qty:l?(Number(l.qty)||0):"",
+        price:l?(Number(l.price)||0):"",
+        amount:l?(Number(l.amount)||0):""
+      });
+      if(l){qty+=Number(l.qty)||0;amt+=Number(l.amount)||0;}
+    });
+  });
+  return {rows:rows,qty:qty,amt:amt,jobs:js.length,wait:js.filter(j=>j.status!=="SENT").length};
+}
 function shiftDay(n){
   const d=new Date(($("shDate").value||todayIso())+"T12:00:00");
   d.setDate(d.getDate()+n);
@@ -860,64 +958,208 @@ function shiftDay(n){
   renderSheet();
 }
 function shToday(){$("shDate").value=todayIso();renderSheet();}
-function toggleWide(){$("sheet").classList.toggle("wide");}
 function shotOn(){document.body.classList.add("shot");window.scrollTo(0,0);}
 function shotOff(){document.body.classList.remove("shot");}
 function renderSheet(){
   if(!settings||!$("shDate"))return;
   if(!$("shDate").value)$("shDate").value=todayIso();
   const date=$("shDate").value;
-  const js=dayJobs(date);
-  const rows=[];
-  let n=0,parts=0,qty=0,amt=0,wait=0;
-  js.forEach(j=>{
-    const h=j.h, sid=String(j.jobId).split("-").pop();
-    const cls=j.status==="SENT"?"":' class="wait"';
-    if(j.status!=="SENT")wait++;
-    const ls=j.lines.length?j.lines:[null];
-    ls.forEach((l,i)=>{
-      n++;
-      if(l){parts++;qty+=Number(l.qty)||0;amt+=Number(l.amount)||0;}
-      rows.push(`<tr${cls}><td>${n}</td><td>${i===0?esc(sid):""}</td><td>${esc(h.plate)}</td><td class="x">${esc(h.bike)}</td><td class="x">${esc(h.warranty)}</td><td class="x r">${esc(h.mileage)}</td><td>${esc(h.txid)}</td><td class="x">${esc(h.vin)}</td><td>${l?esc(l.code):""}</td><td>${l?esc(ysOf(l.code)):""}</td><td>${l?esc(l.name):"<i>Repair only</i>"}</td><td class="x r">${l?money(l.price):""}</td><td class="r">${l?esc(l.qty):""}</td><td class="r">${l?money(l.amount):""}</td></tr>`);
-    });
-  });
-  const day=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long"});
-  $("shHead").innerHTML="<b>JP Station - Daily Entry Sheet</b><br>"+esc(settings.station)+" | Device "+pad2(settings.device)+" | "+esc(day)+" "+esc(date)
-    +"<br>Jobs: <b>"+js.length+"</b> | Parts: <b>"+parts+"</b> | Total: UGX <b>"+money(amt)+"</b>"
-    +(wait?'<br><span class="warn">'+wait+" job(s) not yet confirmed by the office (shaded).</span>":"")
-    +'<br><span class="small">Prepared '+esc(stamp(new Date()))+(officeJobs.length?" | includes office data":" | this phone only")+"</span>";
-  $("shBody").innerHTML=rows.length
-    ?rows.join("")+`<tr class="tot"><td></td><td></td><td></td><td class="x"></td><td class="x"></td><td class="x"></td><td></td><td class="x"></td><td></td><td></td><td>TOTAL</td><td class="x"></td><td class="r">${qty}</td><td class="r">${money(amt)}</td></tr>`
-    :'<tr><td colspan="9" class="small">No entries for this date.</td></tr>';
+  const d=sheetData(date);
+  $("shHead").innerHTML='<div class="shTitle">JP Daily Entry Sheet</div>'
+    +'<div><b>Location:</b> '+esc(settings.station)+'</div>'
+    +'<div><b>Date:</b> '+esc(longDate(date))+'</div>';
+  $("shBody").innerHTML=d.rows.length
+    ?d.rows.map((r,i)=>`<tr${r.first&&i>0?' class="jt"':''}><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="r">${esc(r.km)}</td><td class="r">${r.qty===""?"":r.qty}</td><td class="r">${r.price===""?"":money(r.price)}</td><td class="r">${r.amount===""?"":money(r.amount)}</td></tr>`).join("")
+      +`<tr class="tot"><td></td><td>TOTAL</td><td></td><td class="r">${d.qty}</td><td></td><td class="r">${money(d.amt)}</td></tr>`
+    :'<tr><td colspan="6" class="small">No entries for this date.</td></tr>';
+  $("shInfo").textContent="Jobs: "+d.jobs+(officeJobs.length?" | includes other phones at this station":" | this phone only")
+    +(d.wait?" | "+d.wait+" job(s) not yet received by the office":"")+" | Prepared "+stamp(new Date());
 }
-function shareSheet(){
-  const date=$("shDate").value||todayIso();
-  const js=dayJobs(date);
-  const L=["JP "+settings.station+" - Device "+pad2(settings.device)+" - "+date];
-  let ta=0;
-  js.forEach(j=>{
-    ta+=total(j.lines);
-    L.push("");
-    L.push(j.jobId+" | "+j.h.plate+" | Txn "+(j.h.txid||"-")+(j.status!=="SENT"?" | NOT YET CONFIRMED":""));
-    if(!j.lines.length)L.push("  Repair only");
-    j.lines.forEach(l=>{L.push("  "+l.code+(ysOf(l.code)?" ("+ysOf(l.code)+")":"")+" "+l.name+" x"+l.qty+" = "+money(l.amount));});
+/* ----- picture of the sheet (drawn on a canvas, no libraries) ----- */
+const IMG_W=1080, IMG_PAD=28;
+const IMG_COLS=[
+  {k:"code",t:"Code",w:215,a:"l"},
+  {k:"name",t:"Spare Part",w:309,a:"l"},
+  {k:"km",t:"Mileage (km)",w:115,a:"r"},
+  {k:"qty",t:"Qty",w:70,a:"r"},
+  {k:"price",t:"Unit Price (UGX)",w:150,a:"r"},
+  {k:"amount",t:"Amount (UGX)",w:165,a:"r"}
+];
+function wrapText(ctx,text,maxW){
+  const words=String(text).split(/\s+/).filter(Boolean), out=[];
+  let cur="";
+  words.forEach(w=>{
+    const t=cur?cur+" "+w:w;
+    if(ctx.measureText(t).width<=maxW){cur=t;return;}
+    if(cur)out.push(cur);
+    cur="";
+    while(ctx.measureText(w).width>maxW&&w.length>1){
+      let n=w.length;
+      while(n>1&&ctx.measureText(w.slice(0,n)).width>maxW)n--;
+      out.push(w.slice(0,n));
+      w=w.slice(n);
+    }
+    cur=w;
   });
-  L.push("");
-  L.push("Jobs: "+js.length+" | Total: UGX "+money(ta));
-  const txt=L.join("\n");
-  if(navigator.share){
-    navigator.share({title:"JP daily entries "+date,text:txt}).catch(()=>{});
-  }else if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(()=>toast("Copied. Paste it into WhatsApp or email."),()=>toast("Could not copy. Take a screenshot instead."));
-  }else{
-    toast("Sharing is not available on this phone. Take a screenshot instead.");
+  if(cur)out.push(cur);
+  return out.length?out:[""];
+}
+function drawSheetPages(date,d){
+  const FN="Arial, Helvetica, sans-serif";
+  const BODY="26px "+FN, BOLD="bold 26px "+FN, HF="bold 22px "+FN;
+  const LH=32, RP=10, TOP=196, TOTH=56, MAXB=2800;
+  const probe=document.createElement("canvas").getContext("2d");
+  probe.font=BODY;
+  const nameW=IMG_COLS[1].w-16;
+  const rows=d.rows.map(r=>{
+    const nl=wrapText(probe,r.name,nameW);
+    return {r:r,nl:nl,h:nl.length*LH+RP*2};
+  });
+  probe.font=HF;
+  const hdr=IMG_COLS.map(c=>wrapText(probe,c.t,c.w-12));
+  const HH=Math.max.apply(null,hdr.map(x=>x.length))*28+16;
+  const pages=[];
+  let cur=[], h=0;
+  rows.forEach(x=>{
+    if(cur.length&&h+x.h>MAXB){pages.push(cur);cur=[];h=0;}
+    cur.push(x);h+=x.h;
+  });
+  pages.push(cur);
+  const xs=[];
+  let acc=IMG_PAD;
+  IMG_COLS.forEach(c=>{xs.push(acc);acc+=c.w;});
+  const tableW=acc-IMG_PAD;
+  return pages.map((pg,pi)=>{
+    const last=pi===pages.length-1;
+    const bodyH=pg.reduce((s,x)=>s+x.h,0);
+    const H=TOP+HH+bodyH+(last?TOTH:0)+24;
+    const cv=document.createElement("canvas");
+    cv.width=IMG_W;cv.height=H;
+    const ctx=cv.getContext("2d");
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,IMG_W,H);
+    ctx.fillStyle="#1f4e79";ctx.fillRect(0,0,IMG_W,72);
+    ctx.fillStyle="#fff";ctx.textBaseline="alphabetic";ctx.textAlign="left";
+    ctx.font="bold 36px "+FN;
+    ctx.fillText("JP Daily Entry Sheet",IMG_PAD,49);
+    if(pages.length>1){
+      ctx.font="24px "+FN;ctx.textAlign="right";
+      ctx.fillText("Page "+(pi+1)+" of "+pages.length,IMG_W-IMG_PAD,48);
+      ctx.textAlign="left";
+    }
+    ctx.fillStyle="#1c1c1c";
+    ctx.font="bold 32px "+FN;
+    ctx.fillText("Location:",IMG_PAD,122);
+    let lw=ctx.measureText("Location:").width;
+    ctx.font="32px "+FN;
+    ctx.fillText(settings.station,IMG_PAD+lw+12,122);
+    ctx.font="bold 32px "+FN;
+    ctx.fillText("Date:",IMG_PAD,170);
+    lw=ctx.measureText("Date:").width;
+    ctx.font="32px "+FN;
+    ctx.fillText(longDate(date),IMG_PAD+lw+12,170);
+    /* table header */
+    ctx.fillStyle="#1f4e79";ctx.fillRect(IMG_PAD,TOP,tableW,HH);
+    ctx.fillStyle="#fff";ctx.font=HF;
+    IMG_COLS.forEach((c,i)=>{
+      ctx.textAlign=c.a==="r"?"right":"left";
+      const tx=c.a==="r"?xs[i]+c.w-8:xs[i]+8;
+      hdr[i].forEach((ln,k)=>ctx.fillText(ln,tx,TOP+29+k*28));
+    });
+    let y=TOP+HH;
+    const gray="#b8b8b8";
+    pg.forEach((x,idx)=>{
+      ctx.fillStyle="#fff";ctx.fillRect(IMG_PAD,y,tableW,x.h);
+      ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y+x.h-1,tableW,1);
+      if(x.r.first&&idx>0){ctx.fillStyle="#555";ctx.fillRect(IMG_PAD,y,tableW,2);}
+      ctx.fillStyle="#1c1c1c";ctx.font=BODY;
+      IMG_COLS.forEach((c,i)=>{
+        ctx.textAlign=c.a==="r"?"right":"left";
+        const tx=c.a==="r"?xs[i]+c.w-8:xs[i]+8;
+        if(c.k==="name"){
+          x.nl.forEach((ln,k)=>ctx.fillText(ln,tx,y+RP+24+k*LH));
+        }else{
+          let v=x.r[c.k];
+          if(v===""||v==null)v="";
+          else if(c.k==="price"||c.k==="amount")v=money(v);
+          else v=String(v);
+          ctx.fillText(v,tx,y+RP+24);
+        }
+      });
+      y+=x.h;
+    });
+    if(last){
+      ctx.fillStyle="#e9ecef";ctx.fillRect(IMG_PAD,y,tableW,TOTH);
+      ctx.fillStyle="#1c1c1c";ctx.font=BOLD;
+      ctx.textAlign="left";ctx.fillText("TOTAL",xs[1]+8,y+37);
+      ctx.textAlign="right";
+      ctx.fillText(String(d.qty),xs[3]+IMG_COLS[3].w-8,y+37);
+      ctx.fillText(money(d.amt),xs[5]+IMG_COLS[5].w-8,y+37);
+      y+=TOTH;
+      ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y-1,tableW,1);
+    }
+    /* grid */
+    ctx.fillStyle=gray;
+    xs.forEach(x=>ctx.fillRect(x,TOP,1,y-TOP));
+    ctx.fillRect(IMG_PAD+tableW-1,TOP,1,y-TOP);
+    ctx.fillRect(IMG_PAD,TOP,tableW,1);
+    return cv;
+  });
+}
+function canvasBlob(c){
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("image failed")),"image/png"));
+}
+async function makeSheetImages(date,d){
+  const cvs=drawSheetPages(date,d);
+  const blobs=await Promise.all(cvs.map(canvasBlob));
+  const base="JP-"+settings.station.replace(/\s+/g,"")+"-"+date;
+  const names=blobs.map((b,i)=>base+(blobs.length>1?"-"+(i+1):"")+".png");
+  return {blobs:blobs,names:names};
+}
+function closeImg(){
+  ivUrls.forEach(u=>URL.revokeObjectURL(u));
+  ivUrls=[];
+  if($("ivBody"))$("ivBody").innerHTML="";
+  if($("imgView"))$("imgView").classList.add("hidden");
+}
+function showImgView(blobs,names){
+  closeImg();
+  ivUrls=blobs.map(b=>URL.createObjectURL(b));
+  $("ivBody").innerHTML=ivUrls.map((u,i)=>'<p><img src="'+u+'" alt="Daily sheet"></p><p><a class="dl" href="'+u+'" download="'+esc(names[i])+'">SAVE IMAGE'+(ivUrls.length>1?" "+(i+1):"")+'</a></p>').join("");
+  $("imgView").classList.remove("hidden");
+}
+async function viewSheetImage(){
+  const date=$("shDate").value||todayIso();
+  const d=sheetData(date);
+  if(!d.rows.length){toast("No entries for this date.");return;}
+  try{
+    const r=await makeSheetImages(date,d);
+    showImgView(r.blobs,r.names);
+  }catch(e){toast("Could not make the image. Use SCREENSHOT VIEW instead.");}
+}
+async function shareSheetImage(){
+  const date=$("shDate").value||todayIso();
+  const d=sheetData(date);
+  if(!d.rows.length){toast("No entries for this date.");return;}
+  let r;
+  try{r=await makeSheetImages(date,d);}
+  catch(e){toast("Could not make the image. Use SCREENSHOT VIEW instead.");return;}
+  try{
+    const files=r.blobs.map((b,i)=>new File([b],r.names[i],{type:"image/png"}));
+    if(navigator.canShare&&navigator.canShare({files:files})){
+      await navigator.share({files:files,title:"JP "+settings.station+" "+date});
+      return;
+    }
+  }catch(e){
+    if(e&&e.name==="AbortError")return;
   }
+  showImgView(r.blobs,r.names);
+  toast("Sharing files is not available here. Press and hold the picture, or press SAVE IMAGE.");
 }
 /* ---------- outbox and settings ---------- */
 function tagFor(j){
-  if(j.status==="SENT")return ["sent","CONFIRMED"];
+  if(j.status==="SENT")return ["sent","RECEIVED \u2713"];
   if(j.status==="REFUSED")return ["bad","REFUSED"];
-  return ["pend",j.cancelled?"DELETE WAITING":(j.edited?"EDIT WAITING":"WAITING")];
+  return ["pend",j.cancelled?"DELETE SENDING...":(j.edited?"EDIT SENDING...":"SENDING...")];
 }
 function jobBox(j){
   const h=j.h;
@@ -931,7 +1173,7 @@ function jobBox(j){
     btns+=`<button class="tiny" onclick="startEdit('${id}')">Edit</button>`;
     btns+=inStore
       ?`<button class="tiny danger" onclick="deleteJob('${id}')">Delete job</button>`
-      :`<button class="tiny danger" onclick="deleteJob('${id}')">Delete (not uploaded)</button>`;
+      :`<button class="tiny danger" onclick="deleteJob('${id}')">Delete (not sent)</button>`;
   }
   if(j.status==="REFUSED"){
     btns+=`<button class="tiny" onclick="retryJob('${id}')">Retry</button>`;
@@ -941,6 +1183,7 @@ function jobBox(j){
   return `<div class="card job">
     <b>${id}</b> <span class="tag ${tg[0]}">${tg[1]}</span>
     ${j.status==="REFUSED"?`<p class="msg">Office says: ${esc(j.error)}</p>`:""}
+    ${j.status==="PENDING"&&j.tryNote?`<p class="small">Last try ${esc(j.tryNote)}. Trying again automatically while the app is open.</p>`:""}
     <p>Transaction Date: ${esc(h.date)} | ${esc(h.station)} | ${esc(h.bike)} | Warranty ${esc(h.warranty)}</p>
     <p>Number Plate: <b>${esc(h.plate)}</b> | Mileage: ${esc(h.mileage)} km</p>
     <p>Transaction ID: ${txTxt} | VIN: ${vinTxt}</p>
@@ -985,11 +1228,11 @@ function deleteJob(id){
   uploadPending();
 }
 function renderSettings(){
-  $("setInfo").innerHTML="Station: <b>"+esc(settings.station)+"</b><br>Device: <b>"+pad2(settings.device)+"</b><br>Waiting to upload: <b>"+countPending()+"</b>";
+  $("setInfo").innerHTML="Station: <b>"+esc(settings.station)+"</b><br>Device: <b>"+pad2(settings.device)+"</b><br>App version: <b>"+APP_VERSION+"</b><br>Not yet received by the office: <b>"+countPending()+"</b>";
 }
 /* ---------- start-up ---------- */
 function prepareApp(){
-  $("hdr").textContent="Station "+settings.station+" | Device "+pad2(settings.device);
+  $("hdr").textContent="Station "+settings.station+" | Device "+pad2(settings.device)+" | v"+APP_VERSION;
   loadDraft();
 }
 /* One-time: every job previously marked SENT goes back to PENDING so it
@@ -1018,8 +1261,10 @@ FIELDS.forEach(id=>{
   el.addEventListener("input",()=>{fillPart();draftSave();});
   el.addEventListener("change",()=>{fillPart();draftSave();});
 });
-window.addEventListener("online",uploadPending);
-setInterval(uploadPending,RETRY_EVERY);
+window.addEventListener("online",()=>uploadPending());
+window.addEventListener("focus",()=>uploadPending());
+window.addEventListener("pageshow",()=>uploadPending());
+setInterval(()=>uploadPending(),RETRY_EVERY);
 boot();
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
