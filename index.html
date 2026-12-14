@@ -186,7 +186,7 @@ body.shot main{padding:4px}
         <button class="secondary" onclick="loadOffice('shMsg')">ADD OTHER PHONES AT THIS STATION</button>
         <p id="shMsg" class="msg"></p>
         <p id="shInfo" class="small"></p>
-        <p class="small">This sheet cannot be edited. SHARE AS IMAGE makes a picture of the sheet you see below and opens the share menu (WhatsApp, email...). SCREENSHOT VIEW hides the menus so you can take a normal screenshot, then press EXIT at the bottom right.</p>
+        <p class="small">This sheet cannot be edited. SHARE AS IMAGE makes pictures of the sheet (12 jobs on each picture) and opens the share menu (WhatsApp, email...). SCREENSHOT VIEW hides the menus so you can take a normal screenshot, then press EXIT at the bottom right.</p>
       </div>
       <div id="shHead"></div>
       <div class="xwrap">
@@ -225,18 +225,19 @@ body.shot main{padding:4px}
 </main>
 <div id="imgView" class="hidden">
   <button class="secondary" onclick="closeImg()">CLOSE</button>
-  <p class="small">Press and hold the picture, then choose Save or Share. Or press SAVE IMAGE.</p>
+  <p class="small">Press and hold a picture, then choose Save or Share. Or press SAVE IMAGE.</p>
   <div id="ivBody"></div>
 </div>
 <div id="toast"></div>
 <script src="prices.js"></script>
 <script>
-const APP_VERSION="6.1";
+const APP_VERSION="6.2";
 const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft", KEY_EDIT="mocoo_edit", KEY_SYNC="mocoo_sync_v3";
 const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbxEyZdCJEN2kdLQ1iMrQRdH9SYBdiYunn3bUieQEgv079jaHyqae_J6vVA_G3-sRfk/exec";
 const SECRET_KEY="JP-collector-2026-k7Q9x";
 const COLLECTOR_READY = COLLECTOR_URL.indexOf("PASTE") < 0;
 const RETRY_EVERY=20000;
+const JOBS_PER_PAGE=12;
 const STATIONS=[["IGA","Iganga"],["JIN","Jinja"],["KAM","Kamwokya"],["KAW","Kawempe"],["KIS","Kisenyi"],["LUW","Luweero"],["LUZ","Luzira"],["MUK","Mukono"],["NAM","Namasuba"],["NAN","Nansana"],["NAT","Nateete"],["OKA","Old Kampala"]];
 const BIKES=["EV-S500","EV-S300"];
 const WARRANTY=["YES","NO"];
@@ -981,10 +982,14 @@ function renderSheet(){
       :`<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td class="r">${esc(r.km)}</td><td class="r">${r.qty===""?"":r.qty}</td><td class="r">${r.price===""?"":money(r.price)}</td><td class="r">${r.amount===""?"":money(r.amount)}</td></tr>`).join("")
       +`<tr class="tot"><td></td><td>TOTAL</td><td></td><td class="r">${d.qty}</td><td></td><td class="r">${money(d.amt)}</td></tr>`
     :'<tr><td colspan="6" class="small">No entries for this date.</td></tr>';
+  const pics=Math.ceil(d.jobs/JOBS_PER_PAGE);
   $("shInfo").textContent="Jobs: "+d.jobs+(officeJobs.length?" | includes other phones at this station":" | this phone only")
+    +(pics>1?" | the image will be "+pics+" pictures of up to "+JOBS_PER_PAGE+" jobs each":"")
     +(d.wait?" | "+d.wait+" job(s) not yet received by the office":"")+" | Prepared "+stamp(new Date());
 }
-/* ----- picture of the sheet (drawn on a canvas, no libraries) ----- */
+/* ----- pictures of the sheet (drawn on a canvas, no libraries) -----
+   JOBS_PER_PAGE jobs on each picture. A job is never split across pictures.
+   The picture has no TOTAL row. */
 const IMG_W=1080, IMG_PAD=28;
 const IMG_COLS=[
   {k:"code",t:"Code",w:215,a:"l"},
@@ -1015,8 +1020,8 @@ function wrapText(ctx,text,maxW){
 }
 function drawSheetPages(date,d){
   const FN="Arial, Helvetica, sans-serif";
-  const BODY="26px "+FN, BOLD="bold 26px "+FN, HF="bold 22px "+FN, BANDF="bold 24px "+FN;
-  const LH=32, RP=10, TOP=196, TOTH=56, MAXB=2800, BLH=30, BP=8;
+  const BODY="26px "+FN, HF="bold 22px "+FN, BANDF="bold 24px "+FN;
+  const LH=32, RP=10, TOP=196, MAXPX=12000, BLH=30, BP=8;
   const gray="#b8b8b8";
   const probe=document.createElement("canvas").getContext("2d");
   const nameW=IMG_COLS[1].w-16;
@@ -1034,31 +1039,32 @@ function drawSheetPages(date,d){
   probe.font=HF;
   const hdr=IMG_COLS.map(c=>wrapText(probe,c.t,c.w-12));
   const HH=Math.max.apply(null,hdr.map(x=>x.length))*28+16;
-  /* split into pages; a job's shaded line never sits alone at the bottom,
-     and a job that continues on the next page repeats its shaded line */
-  const pages=[];
-  let cur=[], h=0, lastBand=null;
+  /* group the rows by job (each job starts at its shaded line) */
+  const groups=[];
   items.forEach(x=>{
-    if(x.band)lastBand=x;
-    if(cur.length&&h+x.h>MAXB){
-      let carry=[];
-      if(cur[cur.length-1].band)carry=[cur.pop()];
-      else if(!x.band&&lastBand)carry=[lastBand];
-      if(cur.length)pages.push(cur);
-      cur=carry;
-      h=carry.reduce((s,c)=>s+c.h,0);
-    }
-    cur.push(x);h+=x.h;
+    if(x.band||!groups.length)groups.push({items:[],h:0});
+    const g=groups[groups.length-1];
+    g.items.push(x);
+    g.h+=x.h;
   });
-  pages.push(cur);
+  /* JOBS_PER_PAGE jobs on each picture */
+  const pages=[];
+  let cur=[], n=0, h=0;
+  groups.forEach(g=>{
+    if(cur.length&&(n>=JOBS_PER_PAGE||h+g.h>MAXPX)){pages.push(cur);cur=[];n=0;h=0;}
+    cur=cur.concat(g.items);
+    n++;
+    h+=g.h;
+  });
+  if(cur.length)pages.push(cur);
+  if(!pages.length)pages.push([]);
   const xs=[];
   let acc=IMG_PAD;
   IMG_COLS.forEach(c=>{xs.push(acc);acc+=c.w;});
   const tableW=acc-IMG_PAD;
   return pages.map((pg,pi)=>{
-    const last=pi===pages.length-1;
     const bodyH=pg.reduce((s,x)=>s+x.h,0);
-    const H=TOP+HH+bodyH+(last?TOTH:0)+24;
+    const H=TOP+HH+bodyH+24;
     const cv=document.createElement("canvas");
     cv.width=IMG_W;cv.height=H;
     const ctx=cv.getContext("2d");
@@ -1124,17 +1130,6 @@ function drawSheetPages(date,d){
       }
       y+=x.h;
     });
-    if(last){
-      ctx.fillStyle="#e9ecef";ctx.fillRect(IMG_PAD,y,tableW,TOTH);
-      ctx.fillStyle="#1c1c1c";ctx.font=BOLD;
-      ctx.textAlign="left";ctx.fillText("TOTAL",xs[1]+8,y+37);
-      ctx.textAlign="right";
-      ctx.fillText(String(d.qty),xs[3]+IMG_COLS[3].w-8,y+37);
-      ctx.fillText(money(d.amt),xs[5]+IMG_COLS[5].w-8,y+37);
-      vlines(y,TOTH);
-      y+=TOTH;
-      ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,y-1,tableW,1);
-    }
     ctx.fillStyle=gray;ctx.fillRect(IMG_PAD,TOP,tableW,1);
     return cv;
   });
@@ -1187,7 +1182,7 @@ async function shareSheetImage(){
     if(e&&e.name==="AbortError")return;
   }
   showImgView(r.blobs,r.names);
-  toast("Sharing files is not available here. Press and hold the picture, or press SAVE IMAGE.");
+  toast("Sharing files is not available here. Press and hold a picture, or press SAVE IMAGE.");
 }
 /* ---------- outbox and settings ---------- */
 function tagFor(j){
