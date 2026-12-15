@@ -102,6 +102,8 @@ body.shot main{padding:4px}
         <h3>1. Visit and sale details</h3>
         <label>Transaction Date</label>
         <input id="fDate" type="date" min="2025-01-01" max="2035-12-31">
+        <p id="dateHint" class="small"></p>
+        <button id="dateBtn" class="tiny secondary hidden" onclick="useToday()">USE TODAY'S DATE</button>
         <label>Repair Station (set at setup, cannot be changed)</label>
         <input id="fStation" readonly>
         <label>Bike Model</label>
@@ -231,7 +233,7 @@ body.shot main{padding:4px}
 <div id="toast"></div>
 <script src="prices.js"></script>
 <script>
-const APP_VERSION="6.2";
+const APP_VERSION="6.3";
 const KEY_SET="mocoo_settings", KEY_JOBS="mocoo_jobs", KEY_DRAFT="mocoo_draft", KEY_EDIT="mocoo_edit", KEY_SYNC="mocoo_sync_v3";
 const COLLECTOR_URL="https://script.google.com/macros/s/AKfycbxEyZdCJEN2kdLQ1iMrQRdH9SYBdiYunn3bUieQEgv079jaHyqae_J6vVA_G3-sRfk/exec";
 const SECRET_KEY="JP-collector-2026-k7Q9x";
@@ -247,6 +249,7 @@ const DAYN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturda
 const MONN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 let settings=null, jobs=[], lines=[], lastUpNote="", uploading=false, upStart=0, locked=true, hiddenAt=0;
 let editId=null, carryLid=null, officeJobs=[], officeTried=false, ivUrls=[];
+let dateManual=false;
 const codeMap={};
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
@@ -277,6 +280,33 @@ function errText(e){
   if(/failed to fetch|networkerror|load failed|network request failed/i.test(m))return "no connection to the office server";
   return m||"no connection";
 }
+/* ---------- transaction date: automatic from the phone, still editable ---------- */
+/* The date is filled in from the phone's own date. If the technician picks a
+   different date (older job), dateManual becomes true and the date is kept
+   until the end of that day. Choosing today's date again, or pressing
+   USE TODAY'S DATE, returns to automatic. */
+function dateNote(d){
+  const t=todayIso();
+  if(d<t)return "  (NOT today - older date)";
+  if(d>t)return "  (NOT today - FUTURE date)";
+  return "";
+}
+function autoDate(){
+  if(!settings||editId||dateManual)return;
+  const el=$("fDate");
+  if(document.activeElement===el)return;
+  const t=todayIso();
+  if(el.value!==t){el.value=t;draftSave();}
+}
+function useToday(){
+  dateManual=false;
+  $("fDate").value=todayIso();
+  draftSave();
+}
+function dateChanged(){
+  const v=$("fDate").value;
+  dateManual=(v!==""&&v!==todayIso());
+}
 /* ---------- screens ---------- */
 function showSetup(){$("lock").classList.add("hidden");$("app").classList.add("hidden");$("setup").classList.remove("hidden");}
 function showLock(){document.body.classList.remove("shot");closeImg();$("app").classList.add("hidden");$("setup").classList.add("hidden");$("lock").classList.remove("hidden");$("pinIn").value="";$("lockMsg").textContent="";locked=true;}
@@ -284,7 +314,7 @@ function showApp(){$("lock").classList.add("hidden");$("setup").classList.add("h
 function show(id){
   document.querySelectorAll("#app .view").forEach(s=>s.classList.toggle("hidden",s.id!==id));
   document.querySelectorAll("#app nav button").forEach(b=>b.classList.toggle("on",b.dataset.s===id));
-  if(id==="s-new")renderSummary();
+  if(id==="s-new"){autoDate();renderSummary();}
   if(id==="s-out")renderOutbox();
   if(id==="s-sheet"){renderSheet();autoOffice();}
   if(id==="s-prices")renderPrices();
@@ -326,6 +356,7 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden){hiddenAt=Date.now();return;}
   if(settings&&hiddenAt&&Date.now()-hiddenAt>120000&&!locked)lockNow();
   hiddenAt=0;
+  autoDate();
   uploadPending();
 });
 /* ---------- price list and form ---------- */
@@ -421,6 +452,22 @@ function partsTable(ls){
   if(!ls.length)return "";
   return `<table><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Amount (UGX)</th></tr></thead><tbody>${ls.map(l=>`<tr><td>${esc(l.code)}</td><td>${esc(l.name)}${ysTag(l.code)}</td><td>${l.qty}</td><td>${money(l.amount)}</td></tr>`).join("")}</tbody></table>`;
 }
+function renderDateHint(h){
+  const hint=$("dateHint"), btn=$("dateBtn");
+  if(editId){hint.textContent="";hint.className="small";btn.classList.add("hidden");return;}
+  const t=todayIso();
+  if(h.date===t){
+    hint.className="small";
+    hint.textContent="Today's date, set automatically from this phone. You can change it to enter an older date.";
+    btn.classList.add("hidden");
+  }else{
+    hint.className="warn";
+    hint.textContent=!h.date?"No date. Pick a date or press USE TODAY'S DATE."
+      :(h.date<t?"This is an older date (not today). It stays until you press USE TODAY'S DATE or the day changes."
+      :"This date is in the future. Check it.");
+    btn.classList.remove("hidden");
+  }
+}
 function renderSummary(){
   const h=headerNow();
   const missing=[];
@@ -430,6 +477,7 @@ function renderSummary(){
   if(e2)missing.push(e2);
   if($("fCode").value.trim())missing.push("A product code is typed but not added. Press ADD PART or clear it.");
   $("txWarn").textContent=e2?"":txWarning(h.txid,h.date,h.plate);
+  renderDateHint(h);
   const rows=[["Transaction Date",h.date],["Repair Station",h.station],["Bike Model",h.bike],["Warranty",h.warranty],["Number Plate",h.plate],["Mileage (km)",h.mileage],["Transaction ID",h.txid],["VIN",h.vin||"(not entered)"]];
   $("sumHead").innerHTML=rows.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join("");
   $("sumParts").innerHTML=lines.length?partsTable(lines):"<p class=\"small\">No parts (repair only visit).</p>";
@@ -441,7 +489,7 @@ function renderSummary(){
 /* While a job is being edited, the form is saved under KEY_EDIT so the
    draft of a new job (KEY_DRAFT) is never overwritten. */
 function draftSave(){
-  const d={lines:lines,editId:editId};
+  const d={lines:lines,editId:editId,dateManual:dateManual,dateDay:todayIso()};
   FIELDS.forEach(id=>{d[id]=$(id).value;});
   localStorage.setItem(editId?KEY_EDIT:KEY_DRAFT,JSON.stringify(d));
   renderSummary();
@@ -457,7 +505,18 @@ function loadDraft(){
   }
   carryLid=null;
   $("fStation").value=settings.station;
-  $("fDate").value=d.fDate||todayIso();
+  /* date: editing keeps the job's own date. A new job uses today's phone date,
+     unless the technician chose another date earlier on this same day. */
+  if(editId){
+    $("fDate").value=d.fDate||todayIso();
+    dateManual=false;
+  }else if(d.dateManual&&d.dateDay===todayIso()&&d.fDate){
+    $("fDate").value=d.fDate;
+    dateManual=($("fDate").value!==todayIso());
+  }else{
+    $("fDate").value=todayIso();
+    dateManual=false;
+  }
   $("fBike").value=d.fBike||"";
   $("fWarranty").value=d.fWarranty||"";
   $("fPlate").value=d.fPlate||"";
@@ -482,6 +541,9 @@ function applyEditUi(){
 }
 function resetAfterSubmit(){
   lines=[];
+  /* an older date chosen on purpose is kept for the next job of the same day;
+     otherwise the date follows the phone */
+  if(!dateManual)$("fDate").value=todayIso();
   $("fPlate").value="";
   $("fMileage").value="";
   $("fTxid").value="";
@@ -510,6 +572,7 @@ function submitJob(){
   const w=txWarning(h.txid,h.date,h.plate);
   if(editId){saveEdit(h,w);return;}
   const msg="SUBMIT this job?\n\n"
+    +"Transaction Date: "+h.date+dateNote(h.date)+"\n"
     +"Number Plate: "+h.plate+"\n"
     +"Mileage: "+h.mileage+" km\n"
     +"Transaction ID: "+h.txid+"\n"
@@ -594,6 +657,7 @@ function saveEdit(h,w){
   if(!j){toast("That job is no longer on this phone.");endEdit();show("s-out");return;}
   const removed=j.lines.filter(o=>!lines.some(l=>l.lid&&l.lid===o.lid));
   const msg="SAVE CHANGES to job "+j.jobId+"?\n\n"
+    +"Transaction Date: "+h.date+"\n"
     +"Number Plate: "+h.plate+"\n"
     +"Mileage: "+h.mileage+" km\n"
     +"Transaction ID: "+h.txid+"\n"
@@ -1285,15 +1349,20 @@ function boot(){
   uploadPending();
 }
 $("pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")unlock();});
+/* the date field must update dateManual BEFORE the draft is saved, so this
+   listener is added before the general FIELDS listeners below */
+$("fDate").addEventListener("input",dateChanged);
+$("fDate").addEventListener("change",dateChanged);
 FIELDS.forEach(id=>{
   const el=$(id);
   el.addEventListener("input",()=>{fillPart();draftSave();});
   el.addEventListener("change",()=>{fillPart();draftSave();});
 });
 window.addEventListener("online",()=>uploadPending());
-window.addEventListener("focus",()=>uploadPending());
-window.addEventListener("pageshow",()=>uploadPending());
+window.addEventListener("focus",()=>{autoDate();uploadPending();});
+window.addEventListener("pageshow",()=>{autoDate();uploadPending();});
 setInterval(()=>uploadPending(),RETRY_EVERY);
+setInterval(()=>autoDate(),30000);
 boot();
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
